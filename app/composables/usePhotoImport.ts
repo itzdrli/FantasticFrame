@@ -1,7 +1,7 @@
 import { computed, ref } from "vue";
 import { usePhotoStore } from "~/composables/usePhotoStore";
 import { useExifReader } from "~/composables/useExifReader";
-import { importImageFiles } from "~/utils/photoImport";
+import { importImageFiles, isSupportedImage } from "~/utils/photoImport";
 import { clonePhotoStyle } from "~/utils/photoStyle";
 
 /**
@@ -19,14 +19,14 @@ export const usePhotoImport = () => {
   let clearTimer: ReturnType<typeof setTimeout> | null = null;
 
   async function importFiles(files: FileList | File[]) {
-    const imageFiles = Array.from(files).filter((f) => f.type.startsWith("image/"));
-    if (imageFiles.length === 0 || isImporting.value) return;
+    if (files.length === 0 || isImporting.value) return;
+    const batch = Array.from(files);
 
     isImporting.value = true;
-    importProgress.value = { current: 0, total: imageFiles.length };
+    importProgress.value = { current: 0, total: batch.filter(isSupportedImage).length };
     try {
       const result = await importImageFiles(
-        imageFiles,
+        batch,
         readExif,
         (photo) => photoStore.addPhoto(photo),
         (done) => {

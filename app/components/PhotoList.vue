@@ -3,10 +3,12 @@ import { ref } from "vue";
 import { NButton, NIcon, NTag, NTooltip } from "naive-ui";
 import { Plus, X } from "@lucide/vue";
 import { usePhotoStore } from "~/composables/usePhotoStore";
-import { usePhotoImport } from "~/composables/usePhotoImport";
+import type { usePhotoImport } from "~/composables/usePhotoImport";
+import { PHOTO_ACCEPT } from "~/utils/photoImport";
 
 const photoStore = usePhotoStore();
-const { isImporting, importProgress, skippedFiles, importFiles } = usePhotoImport();
+const props = defineProps<{ importer: ReturnType<typeof usePhotoImport> }>();
+const { isImporting, importProgress, importPercent, skippedFiles, importFiles } = props.importer;
 
 const fileInput = ref<HTMLInputElement | null>(null);
 
@@ -27,12 +29,21 @@ function onFileChange(e: Event) {
           type="button"
           class="flex size-14 shrink-0 flex-col items-center justify-center gap-0.5 border border-dashed border-nord-3 text-nord-4 outline-none transition-colors hover:border-nord-8 hover:text-nord-6 focus-visible:border-nord-8 disabled:cursor-wait md:size-[4.5rem]"
           :disabled="isImporting"
-          :aria-label="$t('photoList.addPhoto')"
+          :aria-label="
+            isImporting ? $t('uploader.importing', importProgress) : $t('photoList.addPhoto')
+          "
           @click="fileInput?.click()"
         >
-          <span v-if="isImporting" class="text-[12px] tabular-nums">
-            {{ importProgress.current }}/{{ importProgress.total }}
-          </span>
+          <template v-if="isImporting">
+            <span class="text-[12px] tabular-nums"
+              >{{ importProgress.current }}/{{ importProgress.total }}</span
+            >
+            <span class="w-3/4"
+              ><DitherProgress
+                :percent="importPercent"
+                :label="$t('uploader.importing', importProgress)"
+            /></span>
+          </template>
           <template v-else>
             <NIcon :size="20"><Plus /></NIcon>
             <span class="text-[12px]">{{ $t("photoList.add") }}</span>
@@ -43,7 +54,7 @@ function onFileChange(e: Event) {
     </NTooltip>
 
     <NTag
-      v-if="skippedFiles.length"
+      v-if="photoStore.hasPhotos && skippedFiles.length"
       type="error"
       size="small"
       :bordered="false"
@@ -109,7 +120,7 @@ function onFileChange(e: Event) {
       type="file"
       class="hidden"
       multiple
-      accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
+      :accept="PHOTO_ACCEPT"
       @change="onFileChange"
     />
   </div>

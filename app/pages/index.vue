@@ -13,6 +13,9 @@ useHead({
 });
 
 const photoStore = usePhotoStore();
+// The welcome zone unmounts after the first decoded photo; the filmstrip keeps
+// reporting the same import (including skips) until the entire batch finishes.
+const importer = usePhotoImport();
 const { t } = useI18n();
 const { renderImage, saveImage, batchExport, isRendering, error, batchProgress } = useImageRender();
 
@@ -194,7 +197,7 @@ const batchExportDisabled = computed(
                 <h2 class="text-sm font-bold text-nord-6">{{ $t("app.emptyTitle") }}</h2>
                 <p class="text-nord-4">{{ $t("app.emptyDesc") }}</p>
               </div>
-              <PhotoUploader />
+              <PhotoUploader :importer="importer" />
               <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <NButton text size="tiny" @click="showPrivacyModal = true">
                   <template #icon>
@@ -211,7 +214,7 @@ const batchExportDisabled = computed(
         <div
           class="flex h-20 shrink-0 items-center overflow-x-auto border-t border-nord-3 bg-nord-1 px-3 md:h-24"
         >
-          <PhotoList />
+          <PhotoList :importer="importer" />
         </div>
       </main>
 

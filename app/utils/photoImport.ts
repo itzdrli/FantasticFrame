@@ -23,6 +23,10 @@ export const SUPPORTED_IMAGE_TYPES = [
 ] as const;
 
 const SUPPORTED_IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"];
+export const PHOTO_ACCEPT = [
+  ...SUPPORTED_IMAGE_EXTENSIONS.map((ext) => `.${ext}`),
+  ...SUPPORTED_IMAGE_TYPES,
+].join(",");
 
 /** MIME-type check with an extension fallback for browsers that report "" */
 export function isSupportedImage(file: File): boolean {

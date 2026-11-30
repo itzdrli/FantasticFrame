@@ -137,7 +137,7 @@ const frameAttrs = computed(() =>
       <!-- Canvas Wrapper (positioned by workspace pan/zoom) -->
       <div :style="canvasPositionStyle">
         <div :style="canvasStyle" class="shadow-[0_4px_28px_rgba(0,0,0,0.5)]">
-          <div v-if="preview" :style="treeStyle">
+          <div v-if="preview" class="import-reveal" :style="treeStyle">
             <RenderNodeView
               :node="preview.nodeTree"
               :frame="preview.photoFrame"
@@ -160,3 +160,29 @@ const frameAttrs = computed(() =>
     </template>
   </div>
 </template>
+
+<style scoped>
+/* Only the first canvas mount develops. Switching photos, panning and
+   editing reuse the same DOM, and the export tree never sees the mask. */
+@media (prefers-reduced-motion: no-preference) {
+  .import-reveal {
+    animation: develop 520ms ease-out;
+  }
+  @keyframes develop {
+    from {
+      mask-image: url("/dither-scan.svg");
+      mask-size: 4px 240%;
+      mask-repeat: repeat-x;
+      mask-position: left bottom;
+      filter: grayscale(1);
+    }
+    to {
+      mask-image: url("/dither-scan.svg");
+      mask-size: 4px 240%;
+      mask-repeat: repeat-x;
+      mask-position: left top;
+      filter: grayscale(0);
+    }
+  }
+}
+</style>
