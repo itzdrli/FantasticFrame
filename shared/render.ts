@@ -683,10 +683,11 @@ export const buildRenderTree = (
   }
 
   const stamp = cfg.dateStamp ? formatDateStamp(exifData?.dateTimeOriginal) : "";
+  let dateStamp: RenderNode | undefined;
   if (stamp) {
     const stampSize = Math.max(6, Math.round(Math.min(boxW, boxH) * 0.045));
     const stampColor = cfg.dateStampColor || "#FF7A1A";
-    photoChildren.push({
+    dateStamp = {
       type: "text",
       text: stamp,
       style: {
@@ -702,7 +703,8 @@ export const buildRenderTree = (
         textShadow: `0 0 ${Math.max(1, Math.round(stampSize * 0.3))}px ${stampColor}`,
         whiteSpace: "nowrap",
       },
-    });
+    };
+    photoChildren.push(dateStamp);
   }
 
   // The photo always sits in a clipping frame: it carries the radius (so a
@@ -989,5 +991,6 @@ export const buildRenderTree = (
     quality,
     photoFrame,
     caption,
+    dateStamp,
   };
 };

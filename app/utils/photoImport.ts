@@ -1,5 +1,6 @@
 import { uuid } from "~/utils/uuid";
 import { clonePhotoStyle, type PhotoStyle } from "~/utils/photoStyle";
+import { extractAmbientPalette } from "~/utils/colorPalette";
 import { mapLimit } from "~~/shared/mapLimit";
 import { DEFAULT_TEMPLATE_ID } from "~/composables/useTemplate";
 import type { ExifData, Photo } from "~/types";
@@ -39,8 +40,11 @@ export function isSupportedImage(file: File): boolean {
 
 const THUMB_MAX_EDGE = 256;
 
-/** Filmstrip thumbnail plus the photo's average colour, from one small draw */
-function makeThumb(img: HTMLImageElement, fallback: string): { thumbUrl: string; tone?: string } {
+/** Filmstrip thumbnail plus the photo's average colour and ambient palette, from one small draw */
+function makeThumb(
+  img: HTMLImageElement,
+  fallback: string,
+): { thumbUrl: string; tone?: string; palette?: string[] } {
   const scale = Math.min(1, THUMB_MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
   const w = Math.max(1, Math.round(img.naturalWidth * scale));
   const h = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -51,14 +55,19 @@ function makeThumb(img: HTMLImageElement, fallback: string): { thumbUrl: string;
   if (!ctx) return { thumbUrl: fallback };
   ctx.drawImage(img, 0, 0, w, h);
   try {
-    return { thumbUrl: canvas.toDataURL("image/jpeg", 0.7), tone: averageColor(ctx, w, h) };
+    const { data } = ctx.getImageData(0, 0, w, h);
+    const tone = averageColor(data);
+    return {
+      thumbUrl: canvas.toDataURL("image/jpeg", 0.7),
+      tone,
+      palette: extractAmbientPalette(data, w, h, tone),
+    };
   } catch {
     return { thumbUrl: fallback };
   }
 }
 
-function averageColor(ctx: CanvasRenderingContext2D, w: number, h: number): string {
-  const { data } = ctx.getImageData(0, 0, w, h);
+function averageColor(data: Uint8ClampedArray): string {
   let r = 0;
   let g = 0;
   let b = 0;
@@ -67,7 +76,7 @@ function averageColor(ctx: CanvasRenderingContext2D, w: number, h: number): stri
     g += data[i + 1]!;
     b += data[i + 2]!;
   }
-  const n = data.length / 4;
+  const n = Math.max(1, data.length / 4);
   const hex = (v: number) =>
     Math.round(v / n)
       .toString(16)
@@ -85,7 +94,7 @@ function averageColor(ctx: CanvasRenderingContext2D, w: number, h: number): stri
 function inspectImage(
   url: string,
   timeoutMs = 10_000,
-): Promise<{ width: number; height: number; thumbUrl: string; tone?: string }> {
+): Promise<{ width: number; height: number; thumbUrl: string; tone?: string; palette?: string[] }> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const timer = setTimeout(() => {
@@ -123,7 +132,7 @@ export async function createPhotoFromFile(
     URL.revokeObjectURL(url);
     throw err;
   }
-  const { width, height, thumbUrl, tone } = probed;
+  const { width, height, thumbUrl, tone, palette } = probed;
   // Drop the raw exifr result before storing: it's never rendered (ExifPanel
   // uses formatExifForDisplay) and can be several KB per photo.
   const { raw: _raw, ...storedExif } = exif;
@@ -137,6 +146,7 @@ export async function createPhotoFromFile(
     url,
     thumbUrl,
     tone,
+    palette,
     width,
     height,
     exif: storedExif,

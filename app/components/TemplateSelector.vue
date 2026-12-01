@@ -60,7 +60,7 @@ const selectTemplate = (templateId: string) => {
           v-for="card in g.cards"
           :key="card.id"
           type="button"
-          class="flex flex-col gap-1 border p-1 text-left outline-none transition-colors focus-visible:border-nord-8"
+          class="flex flex-col gap-1 border p-1 text-left outline-none transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.97] focus-visible:border-nord-8 motion-reduce:transition-none motion-reduce:transform-none"
           :class="
             selectedPhoto?.templateId === card.id
               ? 'border-nord-8 bg-nord-8/10'

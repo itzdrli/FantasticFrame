@@ -34,6 +34,8 @@ export interface Photo {
   thumbUrl: string;
   /** Average colour (#rrggbb), the base under a blurred background */
   tone?: string;
+  /** Up to 3 dominant hex colours for the ambient darkroom stage */
+  palette?: string[];
   width: number;
   height: number;
   exif: ExifData;

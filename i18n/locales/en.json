@@ -31,7 +31,9 @@
     "dragHint": "Drag photos here, or click to select",
     "supports": "Supports JPEG, PNG, WebP, GIF",
     "skipped": "{n} file skipped ({reason})",
-    "skippedPlural": "{n} files skipped ({reason})"
+    "skippedPlural": "{n} files skipped ({reason})",
+    "viewfinderReady": "OPTICAL READY",
+    "viewfinderLock": "FOCUS LOCKED"
   },
   "photoList": {
     "add": "Add",
@@ -198,7 +200,9 @@
     "viewZoomOut": "Zoom out canvas",
     "fitView": "Fit view",
     "fitViewTitle": "Fit the canvas to the workspace (or double-click the background)",
-    "viewHint": "Scroll to zoom, drag to pan (Ctrl/⌘ + scroll over the photo)"
+    "viewHint": "Scroll to zoom, drag to pan (Ctrl/⌘ + scroll over the photo)",
+    "tilt3d": "3D Tilt",
+    "tilt3dTitle": "Toggle 3D physical print tilt and paper sheen"
   },
   "appearance": {
     "sectionTitle": "Appearance",
@@ -211,7 +215,10 @@
       "sand": "Sand",
       "dusk": "Dusk"
     },
-    "themeHint": "Theme affects only the app UI, not the exported image."
+    "themeHint": "Theme affects only the app UI, not the exported image.",
+    "stageEffects": "Stage Effects",
+    "ambientStage": "Ambient glow",
+    "paperTilt": "3D print tilt"
   },
   "export": {
     "sectionTitle": "Export",

@@ -6,6 +6,7 @@ import { useImageRender } from "~/composables/useImageRender";
 import { prefetchAutoLogos, renderConfigFor } from "~/composables/useLogoLibrary";
 import { useIsMobile, useSheetLayout } from "~/composables/useIsMobile";
 import { useAutoLocation } from "~/composables/useAutoLocation";
+import { clamp } from "~/utils/math";
 import type { Photo, RenderPayload } from "~/types";
 
 useHead({
@@ -20,6 +21,132 @@ const importer = usePhotoImport();
 const { t } = useI18n();
 const { renderImage, saveImage, batchExport, error, batchProgress } = useImageRender();
 
+const emptyStageRef = ref<HTMLElement>();
+const welcomeBoxRef = ref<HTMLElement>();
+const stagePointer = ref({ x: 0.5, y: 0.5, active: false });
+const stageDragging = ref(false);
+const uploaderDragging = ref(false);
+const welcomeSafeRect = ref<{ x: number; y: number; w: number; h: number } | null>(null);
+
+function updateStagePointer(clientX: number, clientY: number, active: boolean) {
+  const el = emptyStageRef.value;
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  stagePointer.value = {
+    x: Math.min(1, Math.max(0, (clientX - r.left) / r.width)),
+    y: Math.min(1, Math.max(0, (clientY - r.top) / r.height)),
+    active,
+  };
+}
+
+function onStagePointerMove(e: PointerEvent) {
+  updateStagePointer(e.clientX, e.clientY, true);
+}
+
+function onStagePointerLeave() {
+  stagePointer.value = { ...stagePointer.value, active: false };
+}
+
+function onStageDrag(e: DragEvent) {
+  if (!e.dataTransfer?.types.includes("Files")) return;
+  e.dataTransfer.dropEffect = importer.isImporting.value ? "none" : "copy";
+  stageDragging.value = !importer.isImporting.value;
+  updateStagePointer(e.clientX, e.clientY, true);
+}
+
+function onStageDragLeave(e: DragEvent) {
+  if (!(e.relatedTarget instanceof Node && emptyStageRef.value?.contains(e.relatedTarget))) {
+    stageDragging.value = false;
+  }
+}
+
+function onStageDrop(e: DragEvent) {
+  stageDragging.value = false;
+  uploaderDragging.value = false;
+  if (e.dataTransfer?.files.length) void importer.importFiles(e.dataTransfer.files);
+}
+
+function onUploaderDraggingChange(next: boolean) {
+  uploaderDragging.value = next;
+  if (!next) stageDragging.value = false;
+}
+
+function measureWelcomeSafeRect() {
+  const stage = emptyStageRef.value;
+  const box = welcomeBoxRef.value;
+  if (!stage || !box) {
+    welcomeSafeRect.value = null;
+    return;
+  }
+  const sr = stage.getBoundingClientRect();
+  const br = box.getBoundingClientRect();
+  if (!sr.width || !sr.height) return;
+  welcomeSafeRect.value = {
+    x: (br.left - sr.left) / sr.width,
+    y: (br.top - sr.top) / sr.height,
+    w: br.width / sr.width,
+    h: br.height / sr.height,
+  };
+}
+
+let welcomeResizeObs: ResizeObserver | null = null;
+watch(
+  [emptyStageRef, welcomeBoxRef],
+  ([stage, box]) => {
+    welcomeResizeObs?.disconnect();
+    welcomeResizeObs = null;
+    if (!import.meta.client || !stage || !box) {
+      welcomeSafeRect.value = null;
+      return;
+    }
+    measureWelcomeSafeRect();
+    welcomeResizeObs = new ResizeObserver(measureWelcomeSafeRect);
+    welcomeResizeObs.observe(stage);
+    welcomeResizeObs.observe(box);
+  },
+  { flush: "post" },
+);
+onScopeDispose(() => {
+  welcomeResizeObs?.disconnect();
+  welcomeResizeObs = null;
+});
+
+function onWindowKeydown(e: KeyboardEvent) {
+  if (
+    showPrivacyModal.value ||
+    photoStore.count < 2 ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    (e.key !== "ArrowLeft" && e.key !== "ArrowRight")
+  ) {
+    return;
+  }
+  const target = e.target;
+  if (
+    target instanceof HTMLElement &&
+    (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+      target.isContentEditable ||
+      target.closest("[role='slider']"))
+  ) {
+    return;
+  }
+  const idx = photoStore.photos.findIndex((p) => p.id === photoStore.selectedId);
+  if (idx === -1) return;
+  const nextIdx = clamp(idx + (e.key === "ArrowRight" ? 1 : -1), 0, photoStore.photos.length - 1);
+  if (nextIdx === idx) return;
+  e.preventDefault();
+  photoStore.selectPhoto(photoStore.photos[nextIdx]!.id);
+}
+
+onMounted(() => {
+  window.addEventListener("keydown", onWindowKeydown);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onWindowKeydown);
+});
+
 const isMobile = useIsMobile();
 const isSheet = useSheetLayout();
 /** Bottom sheet: starts collapsed so a freshly opened photo is fully visible */
@@ -31,6 +158,7 @@ const showPrivacyModal = ref(false);
 
 const isBatchExporting = ref(false);
 const isSingleExporting = ref(false);
+const exportFlashTick = ref(0);
 const showExportWait = useDelayedFlag(isSingleExporting);
 function exportPayload(photo: Photo): RenderPayload {
   return {
@@ -52,6 +180,14 @@ function confirmDownload(value: Receipt) {
   clearConfirmation();
   receipt.value = value;
   confirmationTimer = setTimeout(clearConfirmation, value.partial ? 6000 : 3600);
+}
+function pauseConfirmation() {
+  clearTimeout(confirmationTimer);
+}
+function resumeConfirmation() {
+  if (!receipt.value) return;
+  clearTimeout(confirmationTimer);
+  confirmationTimer = setTimeout(clearConfirmation, 2200);
 }
 let confirmationTimer: ReturnType<typeof setTimeout>;
 function clearConfirmation() {
@@ -79,6 +215,7 @@ async function handleExport() {
     const res = await renderImage(renderInput(payload, photo.file));
     if (!res) return;
     const filename = saveImage(res.bytes, res.mimeType, photo.fileName);
+    exportFlashTick.value++;
     confirmDownload({
       filename,
       summary: t("app.downloadStarted"),
@@ -110,6 +247,7 @@ async function handleBatchExport() {
 
     const result = await batchExport(items);
     if (result.success > 0) {
+      exportFlashTick.value++;
       const partial = result.failed > 0;
       confirmDownload({
         filename: result.filename,
@@ -220,12 +358,20 @@ const batchExportDisabled = computed(
         />
       </div>
       <div
-        class="pointer-events-none absolute inset-x-0 bottom-0"
+        class="pointer-events-none absolute inset-x-0 top-full"
         role="status"
         aria-live="polite"
         aria-atomic="true"
       >
-        <Transition name="receipt"><ExportReceipt v-if="receipt" v-bind="receipt" /></Transition>
+        <Transition name="receipt">
+          <ExportReceipt
+            v-if="receipt"
+            v-bind="receipt"
+            @pause="pauseConfirmation"
+            @resume="resumeConfirmation"
+            @dismiss="clearConfirmation"
+          />
+        </Transition>
       </div>
     </header>
 
@@ -234,14 +380,38 @@ const batchExportDisabled = computed(
         <div class="relative min-h-0 flex-1 overflow-hidden">
           <!-- PreviewPanel is its own pan/zoom viewport: it fits the canvas to the
                measured size, so large photos never overflow -->
-          <PreviewPanel v-if="photoStore.selectedPhoto" class="absolute inset-0" />
-          <div v-else class="absolute inset-0 flex items-center justify-center p-4">
-            <div class="flex w-full max-w-md flex-col gap-3">
+          <PreviewPanel
+            v-if="photoStore.selectedPhoto"
+            :export-flash-tick="exportFlashTick"
+            class="absolute inset-0"
+          />
+          <div
+            v-else
+            ref="emptyStageRef"
+            class="absolute inset-0 flex items-center justify-center overflow-hidden p-4"
+            @pointermove="onStagePointerMove"
+            @pointerleave="onStagePointerLeave"
+            @dragover.prevent="onStageDrag"
+            @dragleave="onStageDragLeave"
+            @drop.prevent="onStageDrop"
+          >
+            <DitherStageCanvas
+              :dragging="stageDragging || uploaderDragging"
+              :pointer-x="stagePointer.x"
+              :pointer-y="stagePointer.y"
+              :pointer-active="stagePointer.active"
+              :safe-rect="welcomeSafeRect"
+            />
+            <div ref="welcomeBoxRef" class="relative z-10 flex w-full max-w-md flex-col gap-3">
               <div class="flex flex-col gap-1">
                 <h2 class="text-sm font-bold text-nord-6">{{ $t("app.emptyTitle") }}</h2>
                 <p class="text-nord-4">{{ $t("app.emptyDesc") }}</p>
               </div>
-              <PhotoUploader :importer="importer" />
+              <PhotoUploader
+                :importer="importer"
+                :stage-dragging="stageDragging"
+                @dragging-change="onUploaderDraggingChange"
+              />
               <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <NButton text size="tiny" @click="showPrivacyModal = true">
                   <template #icon>

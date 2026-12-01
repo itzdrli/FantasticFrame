@@ -12,6 +12,7 @@ const props = defineProps<{
   node: RenderNode;
   frame?: RenderNode;
   caption?: RenderNode;
+  dateStamp?: RenderNode;
   frameAttrs?: Record<string, unknown>;
 }>();
 
@@ -52,11 +53,18 @@ const imageSize = computed(() => ({
     draggable="false"
     alt=""
   />
-  <div v-else-if="node.type === 'text'" :style="css">{{ node.text }}</div>
+  <div
+    v-else-if="node.type === 'text'"
+    :style="css"
+    :data-date-stamp="node === dateStamp ? '' : undefined"
+  >
+    {{ node.text }}
+  </div>
   <div
     v-else
     :style="css"
     :data-caption="node === caption ? '' : undefined"
+    :data-photo-frame="node === frame ? '' : undefined"
     v-bind="node === frame ? frameAttrs : undefined"
   >
     <RenderNodeView
@@ -67,7 +75,13 @@ const imageSize = computed(() => ({
       :node="child"
       :frame="frame"
       :caption="caption"
+      :date-stamp="dateStamp"
       :frame-attrs="frameAttrs"
-    />
+    >
+      <template v-if="$slots['frame-overlay']" #frame-overlay>
+        <slot name="frame-overlay" />
+      </template>
+    </RenderNodeView>
+    <slot v-if="node === frame" name="frame-overlay" />
   </div>
 </template>

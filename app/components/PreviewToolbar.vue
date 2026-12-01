@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { NButton, NButtonGroup, NDivider, NIcon, NInputNumber, NTooltip } from "naive-ui";
-import { Minus, Plus, Scan, ZoomIn, ZoomOut } from "@lucide/vue";
+import { Minus, Move3d, Plus, Scan, ZoomIn, ZoomOut } from "@lucide/vue";
 
-const props = defineProps<{ isCover: boolean; cropScale: number; viewPercent: number }>();
+const props = defineProps<{
+  isCover: boolean;
+  cropScale: number;
+  viewPercent: number;
+  paperTilt?: boolean;
+}>();
 
 const emit = defineEmits<{
   setFitMode: [mode: "contain" | "cover"];
@@ -10,6 +15,7 @@ const emit = defineEmits<{
   resetCrop: [];
   zoomView: [factor: number];
   resetView: [];
+  toggleTilt: [];
 }>();
 
 const zoomInputProps = { style: { textAlign: "center", fontFamily: "var(--font-mono)" } } as const;
@@ -139,6 +145,24 @@ function onZoomInput(n: number | null) {
           <NIcon><ZoomIn /></NIcon>
         </template>
       </NButton>
+      <NDivider vertical />
+      <NTooltip :delay="500">
+        <template #trigger>
+          <NButton
+            size="tiny"
+            :type="props.paperTilt ? 'primary' : 'default'"
+            :secondary="!!props.paperTilt"
+            :aria-pressed="!!props.paperTilt"
+            :aria-label="$t('preview.tilt3d')"
+            @click="emit('toggleTilt')"
+          >
+            <template #icon>
+              <NIcon><Move3d /></NIcon>
+            </template>
+          </NButton>
+        </template>
+        {{ $t("preview.tilt3dTitle") }}
+      </NTooltip>
     </div>
     <NTooltip :delay="500">
       <template #trigger>

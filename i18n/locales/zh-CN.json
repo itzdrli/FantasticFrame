@@ -31,7 +31,9 @@
     "dragHint": "将照片拖到此处，或点击选择",
     "supports": "支持 JPEG、PNG、WebP、GIF",
     "skipped": "{n} 个文件已跳过（{reason}）",
-    "skippedPlural": "{n} 个文件已跳过（{reason}）"
+    "skippedPlural": "{n} 个文件已跳过（{reason}）",
+    "viewfinderReady": "取景就绪",
+    "viewfinderLock": "对焦锁定"
   },
   "photoList": {
     "add": "添加",
@@ -198,7 +200,9 @@
     "viewZoomOut": "缩小画布",
     "fitView": "适应窗口",
     "fitViewTitle": "将画布适应工作区（或双击空白处）",
-    "viewHint": "滚轮缩放，拖拽平移（照片上请用 Ctrl/⌘ + 滚轮）"
+    "viewHint": "滚轮缩放，拖拽平移（照片上请用 Ctrl/⌘ + 滚轮）",
+    "tilt3d": "3D 微倾",
+    "tilt3dTitle": "开关 3D 相纸微倾与纸面光泽"
   },
   "appearance": {
     "sectionTitle": "外观",
@@ -211,7 +215,10 @@
       "sand": "沙棕",
       "dusk": "暮灰"
     },
-    "themeHint": "主题只影响应用界面，不影响导出图片。"
+    "themeHint": "主题只影响应用界面，不影响导出图片。",
+    "stageEffects": "舞台视效",
+    "ambientStage": "照片氛围光",
+    "paperTilt": "3D 相纸微倾"
   },
   "export": {
     "sectionTitle": "导出",

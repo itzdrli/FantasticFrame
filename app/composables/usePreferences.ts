@@ -1,5 +1,6 @@
-import { computed } from "vue";
+import { computed, getCurrentInstance, nextTick, onMounted, ref } from "vue";
 import { PALETTES, type ThemeId } from "~/utils/themes";
+import { prefersReducedMotion } from "~/utils/motion";
 
 /**
  * App-wide appearance preferences (theme + locale).
@@ -26,9 +27,16 @@ export const THEME_LIST: ThemeMeta[] = (Object.keys(PALETTES) as ThemeId[]).map(
 
 const THEME_KEY = "ff:theme";
 const LOCALE_KEY = "ff:locale";
+const AMBIENT_KEY = "ff:ambient";
+const TILT_KEY = "ff:tilt";
 
 export const SUPPORTED_LOCALES = ["en", "zh-CN"] as const;
 export type LocaleCode = (typeof SUPPORTED_LOCALES)[number];
+
+type ViewTransitionLike = { ready: Promise<void>; finished: Promise<void> };
+type DocumentWithVT = Document & {
+  startViewTransition?: (cb: () => void | Promise<void>) => ViewTransitionLike;
+};
 
 /**
  * The active theme — module-level so every usePreferences() consumer shares
@@ -39,6 +47,29 @@ export type LocaleCode = (typeof SUPPORTED_LOCALES)[number];
  * default (the theme menu is client-only, so no hydration concern).
  */
 const themeId = ref<ThemeId>(import.meta.client ? (readAppliedTheme() ?? "graphite") : "graphite");
+const ambientStage = ref(true);
+const paperTilt = ref(true);
+let stagePrefsSynced = false;
+
+function readBoolPref(key: string): boolean | null {
+  try {
+    const val = localStorage.getItem(key);
+    if (val === "0") return false;
+    if (val === "1") return true;
+  } catch {
+    /* storage unavailable */
+  }
+  return null;
+}
+
+function syncStagePrefs() {
+  if (!import.meta.client || stagePrefsSynced) return;
+  stagePrefsSynced = true;
+  const ambient = readBoolPref(AMBIENT_KEY);
+  if (ambient !== null) ambientStage.value = ambient;
+  const tilt = readBoolPref(TILT_KEY);
+  if (tilt !== null) paperTilt.value = tilt;
+}
 
 function readAppliedTheme(): ThemeId | null {
   const applied = document.documentElement.dataset.theme;
@@ -56,6 +87,10 @@ function safeWrite(key: string, value: string) {
 
 export function usePreferences() {
   const { locale, setLocale } = useI18n();
+
+  if (import.meta.client && getCurrentInstance()) {
+    onMounted(syncStagePrefs);
+  }
 
   const localeCode = computed<LocaleCode>({
     get: () => (locale.value === "zh-CN" ? "zh-CN" : "en"),
@@ -75,15 +110,59 @@ export function usePreferences() {
     safeWrite(THEME_KEY, id);
   }
 
-  function setTheme(id: ThemeId) {
+  function setTheme(id: ThemeId, origin?: { x: number; y: number }) {
     if (id === themeId.value) return;
+    const doc = import.meta.client ? (document as DocumentWithVT) : null;
+    if (origin && doc && !prefersReducedMotion() && typeof doc.startViewTransition === "function") {
+      const maxRadius = Math.hypot(
+        Math.max(origin.x, window.innerWidth - origin.x),
+        Math.max(origin.y, window.innerHeight - origin.y),
+      );
+      const vt = doc.startViewTransition(async () => {
+        applyTheme(id);
+        await nextTick();
+      });
+      vt.ready
+        .then(() => {
+          document.documentElement.animate(
+            {
+              clipPath: [
+                `circle(0px at ${origin.x}px ${origin.y}px)`,
+                `circle(${maxRadius}px at ${origin.x}px ${origin.y}px)`,
+              ],
+            },
+            {
+              duration: 480,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              pseudoElement: "::view-transition-new(root)",
+            },
+          );
+        })
+        .catch(() => {});
+      vt.finished.catch(() => {});
+      return;
+    }
     applyTheme(id);
+  }
+
+  function setAmbientStage(value: boolean) {
+    ambientStage.value = value;
+    safeWrite(AMBIENT_KEY, value ? "1" : "0");
+  }
+
+  function setPaperTilt(value: boolean) {
+    paperTilt.value = value;
+    safeWrite(TILT_KEY, value ? "1" : "0");
   }
 
   return {
     themeId,
     localeCode,
+    ambientStage,
+    paperTilt,
     setTheme,
+    setAmbientStage,
+    setPaperTilt,
     THEME_LIST,
   };
 }

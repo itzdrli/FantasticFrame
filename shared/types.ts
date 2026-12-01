@@ -144,6 +144,7 @@ export interface RenderTreeResult {
   /** The photo's clipping frame inside nodeTree (the preview hangs crop dragging on it) */
   photoFrame: RenderNode;
   caption?: RenderNode;
+  dateStamp?: RenderNode;
 }
 
 /** Cover-crop geometry for a box */

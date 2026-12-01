@@ -29,6 +29,17 @@ export const usePhotoStore = defineStore("photos", () => {
   /** Active categories for sync & apply */
   const syncCategories = ref<SyncCategory[]>([...DEFAULT_ACTIVE_CATEGORIES]);
 
+  /** Newly imported photo IDs queued for a one-time dither reveal */
+  const pendingRevealIds = new Set<string>();
+
+  function hasPendingReveal(id: string): boolean {
+    return pendingRevealIds.has(id);
+  }
+
+  function consumePendingReveal(id: string): boolean {
+    return pendingRevealIds.delete(id);
+  }
+
   function toggleSyncCategory(cat: SyncCategory) {
     const idx = syncCategories.value.indexOf(cat);
     if (idx >= 0) {
@@ -61,6 +72,7 @@ export const usePhotoStore = defineStore("photos", () => {
 
   /** Adds a photo */
   function addPhoto(photo: Photo) {
+    pendingRevealIds.add(photo.id);
     photos.value.push(photo);
     // Auto-select the first photo
     if (photos.value.length === 1) {
@@ -70,6 +82,7 @@ export const usePhotoStore = defineStore("photos", () => {
 
   /** Frees the object URL(s) a photo holds so its bytes can be garbage-collected */
   function releasePhoto(photo: Photo) {
+    pendingRevealIds.delete(photo.id);
     URL.revokeObjectURL(photo.url);
     if (photo.thumbUrl !== photo.url && photo.thumbUrl.startsWith("blob:")) {
       URL.revokeObjectURL(photo.thumbUrl);
@@ -239,5 +252,7 @@ export const usePhotoStore = defineStore("photos", () => {
     toggleSyncCategory,
     selectAllCategories,
     clearAllCategories,
+    hasPendingReveal,
+    consumePendingReveal,
   };
 });
