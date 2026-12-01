@@ -77,8 +77,8 @@ void main() {
 
   float accentMix = clamp(spot * 1.6 + u_drag * (0.45 * exp(-dist * 3.0) + 0.75 * ring), 0.0, 1.0);
   vec3 col = mix(u_muted, u_accent, accentMix);
-  float baseAlpha = mix(0.08, 0.095, u_isDark);
-  float hotAlpha = mix(0.24, 0.30, u_isDark);
+  float baseAlpha = mix(0.05, 0.055, u_isDark);
+  float hotAlpha = mix(0.15, 0.18, u_isDark);
   float alpha = on * mix(baseAlpha, hotAlpha, accentMix);
 
   gl_FragColor = vec4(col * alpha, alpha);
@@ -267,8 +267,8 @@ onMounted(() => {
     }
     const buf = img2d.data;
     const aspect = cw / Math.max(1, ch);
-    const baseAlpha = isDark ? 0.095 : 0.08;
-    const hotAlpha = isDark ? 0.3 : 0.24;
+    const baseAlpha = isDark ? 0.055 : 0.05;
+    const hotAlpha = isDark ? 0.18 : 0.15;
 
     for (let y = 0; y < ch; y++) {
       const v = y / ch;

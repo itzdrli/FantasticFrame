@@ -97,7 +97,7 @@ function onPick(event: Event) {
         text
         block
         :disabled="isImporting"
-        style="height: auto; justify-content: flex-start"
+        style="height: 100%; justify-content: flex-start"
         :aria-label="$t('uploader.dragHint')"
         @click="picker?.click()"
       >
@@ -138,6 +138,7 @@ function onPick(event: Event) {
 
 <style scoped>
 .viewfinder {
+  display: grid;
   min-height: 10rem;
 }
 .reticle {
