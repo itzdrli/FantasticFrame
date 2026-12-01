@@ -128,13 +128,10 @@ export const useImageRender = () => {
     return bytes;
   };
 
-  const saveImage = (bytes: Uint8Array, mimeType: string, originalFilename: string): void => {
-    try {
-      const outName = buildExportFilename(originalFilename, extFromMime(mimeType));
-      downloadBlob(new Blob([bytes as unknown as BlobPart], { type: mimeType }), outName);
-    } catch (err) {
-      console.error("Download error:", err);
-    }
+  const saveImage = (bytes: Uint8Array, mimeType: string, originalFilename: string): string => {
+    const outName = buildExportFilename(originalFilename, extFromMime(mimeType));
+    downloadBlob(new Blob([bytes as unknown as BlobPart], { type: mimeType }), outName);
+    return outName;
   };
 
   /**
@@ -148,7 +145,7 @@ export const useImageRender = () => {
   const batchExport = async (
     items: Array<{ input: BrowserRenderInput; originalFilename: string }>,
     onProgress?: (p: BatchExportProgress) => void,
-  ): Promise<{ success: number; failed: number }> => {
+  ) => {
     isRendering.value = true;
     error.value = null;
     batchProgress.value = null;
@@ -163,6 +160,7 @@ export const useImageRender = () => {
       });
 
       const usedNames = new Set<string>();
+      const sampleIndices: number[] = [];
       let done = 0;
       let failed = 0;
       const total = items.length;
@@ -189,6 +187,7 @@ export const useImageRender = () => {
           zip.add(file);
           file.push(res.bytes, true);
           done++;
+          if (sampleIndices.length < 3) sampleIndices.push(i);
         } catch (err) {
           failed++;
           console.error(`[batchExport] Failed to render item ${item.originalFilename}:`, err);
@@ -209,16 +208,16 @@ export const useImageRender = () => {
       const first = items[0]?.originalFilename?.replace(/\.[^.]+$/, "") || "export";
       const safe = first.replace(/[^\w\u4e00-\u9fa5-]+/g, "-").slice(0, 60) || "export";
       // The Blob takes the chunks as they are — no second full-size copy
+      const filename = `${safe}-export.zip`;
       downloadBlob(
         new Blob(zipChunks as unknown as BlobPart[], { type: "application/zip" }),
-        `${safe}-export.zip`,
+        filename,
       );
-
-      return { success: done, failed };
+      return { success: done, failed, filename, sampleIndices };
     } catch (err) {
       error.value = errorMessage(err, "Batch export failed");
       console.error("Batch export error:", err);
-      return { success: 0, failed: items.length };
+      return { success: 0, failed: items.length, filename: "", sampleIndices: [] };
     } finally {
       isRendering.value = false;
       batchProgress.value = {
@@ -233,17 +232,16 @@ export const useImageRender = () => {
    * Triggers a browser download for a Blob (images & zip exports)
    */
   const downloadBlob = (blob: Blob, filename: string): void => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
     try {
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
       link.href = url;
       link.download = filename;
       document.body.appendChild(link);
       link.click();
-      document.body.removeChild(link);
+    } finally {
+      link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (err) {
-      console.error("Download error:", err);
     }
   };
 

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { NButton, NCard, NIcon, NModal, NProgress, NTooltip, useMessage } from "naive-ui";
+import { NButton, NCard, NIcon, NModal, NTooltip, useMessage } from "naive-ui";
 import { Download, ExternalLink, ShieldCheck } from "@lucide/vue";
 import { usePhotoStore } from "~/composables/usePhotoStore";
 import { useImageRender } from "~/composables/useImageRender";
 import { prefetchAutoLogos, renderConfigFor } from "~/composables/useLogoLibrary";
 import { useIsMobile, useSheetLayout } from "~/composables/useIsMobile";
 import { useAutoLocation } from "~/composables/useAutoLocation";
+import type { Photo, RenderPayload } from "~/types";
 
 useHead({
   title: "FantasticFrame",
@@ -17,7 +18,7 @@ const photoStore = usePhotoStore();
 // reporting the same import (including skips) until the entire batch finishes.
 const importer = usePhotoImport();
 const { t } = useI18n();
-const { renderImage, saveImage, batchExport, isRendering, error, batchProgress } = useImageRender();
+const { renderImage, saveImage, batchExport, error, batchProgress } = useImageRender();
 
 const isMobile = useIsMobile();
 const isSheet = useSheetLayout();
@@ -29,6 +30,35 @@ useAutoLocation();
 const showPrivacyModal = ref(false);
 
 const isBatchExporting = ref(false);
+const isSingleExporting = ref(false);
+const showExportWait = useDelayedFlag(isSingleExporting);
+function exportPayload(photo: Photo): RenderPayload {
+  return {
+    photoBase64: photo.thumbUrl,
+    templateConfig: renderConfigFor(photo),
+    exifData: photo.exif,
+    photoWidth: photo.width,
+    photoHeight: photo.height,
+    crop: photo.crop,
+    photoTone: photo.tone,
+  };
+}
+function renderInput({ photoBase64: _thumb, ...payload }: RenderPayload, photo: Blob) {
+  return { ...payload, photo };
+}
+type Receipt = { filename: string; summary: string; samples: RenderPayload[]; partial: boolean };
+const receipt = shallowRef<Receipt>();
+function confirmDownload(value: Receipt) {
+  clearConfirmation();
+  receipt.value = value;
+  confirmationTimer = setTimeout(clearConfirmation, value.partial ? 6000 : 3600);
+}
+let confirmationTimer: ReturnType<typeof setTimeout>;
+function clearConfirmation() {
+  clearTimeout(confirmationTimer);
+  receipt.value = undefined;
+}
+onScopeDispose(clearConfirmation);
 
 // Export failures (single or batch) share the composable's error ref
 watch(error, (msg) => {
@@ -40,53 +70,60 @@ watch(error, (msg) => {
 // ── Single export ───────────────────────────────────────────────────────────
 async function handleExport() {
   const photo = photoStore.selectedPhoto;
-  if (!photo) return;
-  await prefetchAutoLogos([photo]);
-  const templateConfig = renderConfigFor(photo);
-  const res = await renderImage({
-    photo: photo.file,
-    exifData: photo.exif,
-    templateConfig,
-    photoWidth: photo.width,
-    photoHeight: photo.height,
-    crop: photo.crop,
-    photoTone: photo.tone,
-  });
-  if (res) saveImage(res.bytes, res.mimeType, photo.fileName);
+  if (!photo || exportButtonDisabled.value) return;
+  clearConfirmation();
+  isSingleExporting.value = true;
+  try {
+    await prefetchAutoLogos([photo]);
+    const payload = exportPayload(photo);
+    const res = await renderImage(renderInput(payload, photo.file));
+    if (!res) return;
+    const filename = saveImage(res.bytes, res.mimeType, photo.fileName);
+    confirmDownload({
+      filename,
+      summary: t("app.downloadStarted"),
+      samples: [payload],
+      partial: false,
+    });
+  } catch (err) {
+    message.error(String(err));
+  } finally {
+    isSingleExporting.value = false;
+  }
 }
 
 // ── Batch export ────────────────────────────────────────────────────────────
 async function handleBatchExport() {
-  if (photoStore.photos.length === 0) return;
+  if (batchExportDisabled.value) return;
 
+  clearConfirmation();
+  batchProgress.value = null;
   isBatchExporting.value = true;
+  try {
+    const photos = [...photoStore.photos];
+    await prefetchAutoLogos(photos);
+    const payloads = photos.map(exportPayload);
+    const items = photos.map((photo, i) => ({
+      input: renderInput(payloads[i]!, photo.file),
+      originalFilename: photo.fileName,
+    }));
 
-  await prefetchAutoLogos(photoStore.photos);
-  const items = photoStore.photos.map((photo) => ({
-    input: {
-      photo: photo.file,
-      exifData: photo.exif,
-      templateConfig: renderConfigFor(photo),
-      photoWidth: photo.width,
-      photoHeight: photo.height,
-      crop: photo.crop,
-      photoTone: photo.tone,
-    },
-    originalFilename: photo.fileName,
-  }));
-
-  const result = await batchExport(items);
-  isBatchExporting.value = false;
-
-  if (result.success > 0) {
-    const partial = result.failed > 0;
-    if (partial) {
-      message.warning(t("app.exportPartial", { ok: result.success, fail: result.failed }), {
-        duration: 5000,
+    const result = await batchExport(items);
+    if (result.success > 0) {
+      const partial = result.failed > 0;
+      confirmDownload({
+        filename: result.filename,
+        summary: partial
+          ? t("app.exportPartial", { ok: result.success, fail: result.failed })
+          : t("app.exportOk", { n: result.success }),
+        samples: result.sampleIndices.map((i) => payloads[i]!),
+        partial,
       });
-    } else {
-      message.success(t("app.exportOk", { n: result.success }), { duration: 5000 });
     }
+  } catch (err) {
+    message.error(String(err));
+  } finally {
+    isBatchExporting.value = false;
   }
 }
 
@@ -98,18 +135,18 @@ const batchPercent = computed(() => {
 });
 
 const exportButtonDisabled = computed(
-  () => isRendering.value || !photoStore.selectedPhoto || isBatchExporting.value,
+  () => isSingleExporting.value || !photoStore.selectedPhoto || isBatchExporting.value,
 );
 
 const batchExportDisabled = computed(
-  () => isRendering.value || photoStore.photos.length === 0 || isBatchExporting.value,
+  () => isSingleExporting.value || photoStore.photos.length === 0 || isBatchExporting.value,
 );
 </script>
 
 <template>
   <div class="flex h-dvh w-full flex-col overflow-hidden bg-nord-0 text-nord-5">
     <header
-      class="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-nord-3 bg-nord-1 px-3"
+      class="relative z-10 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-nord-3 bg-nord-1 px-3"
     >
       <AppLogo class="aspect-[414/80] h-8 w-auto shrink-0 text-nord-6" />
 
@@ -146,7 +183,7 @@ const batchExportDisabled = computed(
         <!-- Batch export: icon-only on phones, progress shown as a percentage -->
         <NButton
           size="tiny"
-          :loading="isBatchExporting"
+          :aria-busy="isBatchExporting"
           :disabled="batchExportDisabled"
           :aria-label="$t('app.exportAll', { n: photoStore.photos.length })"
           @click="handleBatchExport"
@@ -167,23 +204,30 @@ const batchExportDisabled = computed(
         <NButton
           type="primary"
           size="tiny"
-          :loading="isRendering && !isBatchExporting"
+          :aria-busy="isSingleExporting"
           :disabled="exportButtonDisabled"
           @click="handleExport"
         >
-          {{ isRendering && !isBatchExporting ? $t("app.exportingSingle") : $t("app.export") }}
+          {{ showExportWait ? $t("app.exportingSingle") : $t("app.export") }}
         </NButton>
       </div>
+      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-1">
+        <DitherSweep v-if="showExportWait" loop class="bg-nord-8/15 text-nord-8" />
+        <DitherProgress
+          v-else-if="isBatchExporting && batchProgress"
+          :percent="batchPercent"
+          :label="$t('app.exporting', { pct: batchPercent })"
+        />
+      </div>
+      <div
+        class="pointer-events-none absolute inset-x-0 bottom-0"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <Transition name="receipt"><ExportReceipt v-if="receipt" v-bind="receipt" /></Transition>
+      </div>
     </header>
-
-    <NProgress
-      v-if="isBatchExporting && batchProgress"
-      type="line"
-      :percentage="batchPercent"
-      :show-indicator="false"
-      :height="2"
-      :border-radius="0"
-    />
 
     <div class="flex min-h-0 flex-1 flex-col docked:flex-row">
       <main class="flex min-h-0 min-w-0 flex-1 flex-col">

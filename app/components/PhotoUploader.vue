@@ -5,7 +5,14 @@ import type { usePhotoImport } from "~/composables/usePhotoImport";
 import { PHOTO_ACCEPT } from "~/utils/photoImport";
 
 const props = defineProps<{ importer: ReturnType<typeof usePhotoImport> }>();
-const { isImporting, importProgress, importPercent, skippedFiles, importFiles } = props.importer;
+const {
+  isImporting,
+  showImportProgress,
+  importProgress,
+  importPercent,
+  skippedFiles,
+  importFiles,
+} = props.importer;
 const picker = ref<HTMLInputElement>();
 const zone = ref<HTMLElement>();
 const dragging = ref(false);
@@ -22,7 +29,6 @@ function onDrag(event: DragEvent) {
   if (!event.dataTransfer?.types.includes("Files")) return;
   event.dataTransfer.dropEffect = isImporting.value ? "none" : "copy";
   dragging.value = !isImporting.value;
-  lightAt(event);
 }
 
 function onLeave(event: DragEvent) {
@@ -47,7 +53,7 @@ function onPick(event: Event) {
   <div class="flex flex-col gap-2">
     <div
       ref="zone"
-      class="dither-zone relative overflow-hidden border border-dashed border-nord-3 bg-nord-1"
+      class="dither-zone relative overflow-hidden rounded-xs border border-nord-3 bg-nord-1"
       :class="{ 'is-dragging': dragging }"
       @pointermove="lightAt"
       @dragover.prevent="onDrag"
@@ -55,7 +61,10 @@ function onPick(event: Event) {
       @drop.prevent="onDrop"
     >
       <span class="dither-field" aria-hidden="true" />
-      <div v-if="isImporting" class="relative flex min-h-40 flex-col justify-center gap-3 p-5">
+      <div
+        v-if="showImportProgress"
+        class="relative flex min-h-40 flex-col justify-center gap-3 p-5"
+      >
         <p role="status" class="font-normal text-nord-6">
           {{
             $t("uploader.importing", {
@@ -73,16 +82,15 @@ function onPick(event: Event) {
         v-else
         text
         block
-        style="height: auto"
+        :disabled="isImporting"
+        style="height: auto; justify-content: flex-start"
         :aria-label="$t('uploader.dragHint')"
         @click="picker?.click()"
       >
-        <span
-          class="flex min-h-40 flex-col items-center justify-center gap-2 px-3 text-center whitespace-normal"
-        >
-          <NIcon :size="28" class="text-nord-8"><Aperture /></NIcon>
+        <span class="flex flex-col items-start px-6 py-5 text-left whitespace-normal">
+          <NIcon :size="24" class="mb-3 text-nord-8"><Aperture /></NIcon>
           <span class="font-normal text-nord-6">{{ $t("uploader.dragHint") }}</span>
-          <span class="text-[13px] text-nord-4">{{ $t("uploader.supports") }}</span>
+          <span class="mt-1 text-xs text-nord-4">{{ $t("uploader.supports") }}</span>
         </span>
       </NButton>
       <input
@@ -109,15 +117,20 @@ function onPick(event: Event) {
 </template>
 
 <style scoped>
+.dither-zone {
+  display: grid;
+  min-height: 10rem;
+}
 .dither-field,
 .dither-field::after {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 5px 5px;
+  background: radial-gradient(circle, currentColor 0.9px, transparent 1.2px) 0 0 / 7px 7px;
 }
 .dither-field {
-  color: color-mix(in srgb, var(--color-nord-4) 18%, transparent);
+  color: color-mix(in srgb, var(--color-nord-4) 30%, transparent);
+  mask-image: radial-gradient(ellipse 44% 115% at 100% 85%, black, transparent);
 }
 .dither-field::after {
   content: "";
@@ -132,17 +145,21 @@ function onPick(event: Event) {
 .dither-zone:is(:focus-within, .is-dragging) {
   border-color: var(--color-nord-8);
 }
-.dither-zone:is(:focus-within, .is-dragging) .dither-field::after {
-  opacity: 1;
+.dither-zone.is-dragging {
+  border-style: solid;
+  box-shadow: inset 0 0 0 1px var(--color-nord-8);
 }
 @media (hover: hover) {
-  .dither-zone:hover .dither-field::after {
-    opacity: 1;
+  .dither-zone:hover:not(.is-dragging) {
+    border-color: color-mix(in srgb, var(--color-nord-8) 55%, var(--color-nord-3));
+  }
+  .dither-zone:hover:not(.is-dragging) .dither-field::after {
+    opacity: 0.45;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .dither-field::after {
-    mask-image: radial-gradient(ellipse at center, black, transparent 75%);
+    display: none;
   }
 }
 </style>

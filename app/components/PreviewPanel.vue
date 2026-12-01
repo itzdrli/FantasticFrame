@@ -29,6 +29,8 @@ const {
 );
 
 watch(() => photo.value?.id, resetView);
+const paper = ref<HTMLElement>();
+const { morphing, stopMorph } = usePresetMorph(paper, viewportRef, photo);
 
 const {
   isCover,
@@ -135,15 +137,24 @@ const frameAttrs = computed(() =>
 
     <template v-else>
       <!-- Canvas Wrapper (positioned by workspace pan/zoom) -->
-      <div :style="canvasPositionStyle">
-        <div :style="canvasStyle" class="shadow-[0_4px_28px_rgba(0,0,0,0.5)]">
-          <div v-if="preview" class="import-reveal" :style="treeStyle">
+      <div
+        ref="paper"
+        :style="canvasPositionStyle"
+        :class="{ 'preset-morph': morphing }"
+        @pointerdown.capture="stopMorph"
+        @wheel.capture.passive="stopMorph"
+      >
+        <div :style="canvasStyle" class="relative shadow-[0_4px_28px_rgba(0,0,0,0.5)]">
+          <div v-if="preview" :style="treeStyle">
             <RenderNodeView
               :node="preview.nodeTree"
               :frame="preview.photoFrame"
+              :caption="preview.caption"
               :frame-attrs="frameAttrs"
             />
           </div>
+          <!-- This layer mounts once, outside the editable/exported tree. -->
+          <DitherSweep v-if="preview" vertical class="text-white" />
         </div>
       </div>
 
@@ -162,27 +173,14 @@ const frameAttrs = computed(() =>
 </template>
 
 <style scoped>
-/* Only the first canvas mount develops. Switching photos, panning and
-   editing reuse the same DOM, and the export tree never sees the mask. */
 @media (prefers-reduced-motion: no-preference) {
-  .import-reveal {
-    animation: develop 520ms ease-out;
-  }
-  @keyframes develop {
-    from {
-      mask-image: url("/dither-scan.svg");
-      mask-size: 4px 240%;
-      mask-repeat: repeat-x;
-      mask-position: left bottom;
-      filter: grayscale(1);
-    }
-    to {
-      mask-image: url("/dither-scan.svg");
-      mask-size: 4px 240%;
-      mask-repeat: repeat-x;
-      mask-position: left top;
-      filter: grayscale(0);
-    }
+  .preset-morph,
+  .preset-morph :deep(div),
+  .preset-morph :deep(img) {
+    transition-property:
+      left, top, width, height, padding, border-radius, background-color, box-shadow;
+    transition-duration: 260ms;
+    transition-timing-function: cubic-bezier(0.22, 0.72, 0.2, 1);
   }
 }
 </style>

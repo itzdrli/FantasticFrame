@@ -14,6 +14,7 @@ export const usePhotoImport = () => {
   const { readExif } = useExifReader();
 
   const isImporting = ref(false);
+  const showImportProgress = useDelayedFlag(isImporting);
   const importProgress = ref({ current: 0, total: 0 });
   const skippedFiles = ref<{ name: string; reason: string }[]>([]);
   let clearTimer: ReturnType<typeof setTimeout> | null = null;
@@ -51,5 +52,12 @@ export const usePhotoImport = () => {
       : Math.round((importProgress.value.current / importProgress.value.total) * 100),
   );
 
-  return { isImporting, importProgress, importPercent, skippedFiles, importFiles };
+  return {
+    isImporting,
+    showImportProgress,
+    importProgress,
+    importPercent,
+    skippedFiles,
+    importFiles,
+  };
 };

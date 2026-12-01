@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { PALETTES, type ThemeId } from "../app/utils/themes";
 
 // main.css (Tailwind) and themes.ts (Naive UI) both carry every palette; a
@@ -19,10 +19,8 @@ function cssPalette(id: ThemeId): string[] {
   return colors;
 }
 
-describe("theme palettes", () => {
+it("keeps every Naive UI palette in sync with main.css", () => {
   for (const id of Object.keys(PALETTES) as ThemeId[]) {
-    it(`${id} matches main.css`, () => {
-      expect(PALETTES[id].colors).toEqual(cssPalette(id));
-    });
+    expect.soft(PALETTES[id].colors, id).toEqual(cssPalette(id));
   }
 });

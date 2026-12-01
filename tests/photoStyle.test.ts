@@ -16,8 +16,7 @@ describe("cloneTemplateOverrides", () => {
   it("copies scalar fields without sharing the object", () => {
     const src = { fontSize: 18, logoScale: 120 };
     const cloned = cloneTemplateOverrides(src);
-    expect(cloned).toEqual(src);
-    expect(cloned).not.toBe(src);
+    expect(cloned).toStrictEqual(src); // no extra visibleFields: undefined key
     cloned!.fontSize = 30;
     expect(src.fontSize).toBe(18);
   });
@@ -27,12 +26,6 @@ describe("cloneTemplateOverrides", () => {
     const cloned = cloneTemplateOverrides(src);
     cloned!.visibleFields!.push("make");
     expect(src.visibleFields).toEqual(["model", "iso"]);
-  });
-
-  it("does not insert a visibleFields key when the source omitted it", () => {
-    const cloned = cloneTemplateOverrides({ fontSize: 16 });
-    expect(cloned).toEqual({ fontSize: 16 });
-    expect("visibleFields" in (cloned ?? {})).toBe(false);
   });
 });
 
@@ -186,13 +179,15 @@ describe("preserveLogoOverridesOnTemplateSwitch", () => {
     expect(result?.showLogo).toBe(true);
   });
 
-  it("keeps an explicit showLogo=false override (user hid the logo)", () => {
-    const result = preserveLogoOverridesOnTemplateSwitch(
-      { logoImageUrl: "data:image/png;base64,xx", showLogo: false },
-      classic,
-      minimal,
-    );
-    expect(result?.showLogo).toBe(false);
+  it("preserves the user's explicit logo visibility across a template switch", () => {
+    for (const showLogo of [false, true]) {
+      const result = preserveLogoOverridesOnTemplateSwitch(
+        { logoImageUrl: "data:image/png;base64,xx", showLogo },
+        classic,
+        minimal,
+      );
+      expect(result?.showLogo, `showLogo=${showLogo}`).toBe(showLogo);
+    }
   });
 
   it("does not force showLogo when the old template already hid it", () => {
@@ -211,14 +206,5 @@ describe("preserveLogoOverridesOnTemplateSwitch", () => {
       resolved({ showLogo: true, modelFontSize: 24 }),
     );
     expect("modelFontSize" in (result ?? {})).toBe(false);
-  });
-
-  it("keeps an explicit showLogo=true override even when the template hides logos", () => {
-    const result = preserveLogoOverridesOnTemplateSwitch(
-      { logoImageUrl: "data:image/png;base64,xx", showLogo: true },
-      classic,
-      minimal,
-    );
-    expect(result?.showLogo).toBe(true);
   });
 });

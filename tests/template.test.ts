@@ -14,22 +14,10 @@ describe("getResolvedConfig", () => {
     expect(getResolvedConfig("nope")).toEqual(DEFAULT_TEMPLATE_CONFIG);
   });
 
-  it("merges DEFAULT + preset for known templates", () => {
-    const cfg = getResolvedConfig("cinema");
-    expect(cfg.backgroundColor).toBe("#000000");
-    expect(cfg.fontFamily).toBe("'JetBrains Mono', monospace");
-    // preset only overrides a few keys; the rest come from DEFAULT
-    expect(cfg.paddingTop).toBe(64);
-    expect(cfg.canvasMode).toBe("original");
-    expect(cfg.borderRadius).toBe(0);
-  });
-
-  it("per-photo overrides win over the preset", () => {
-    const cfg = getResolvedConfig("cinema", { backgroundColor: "#FF0000", fontSize: 30 });
-    expect(cfg.backgroundColor).toBe("#FF0000");
-    expect(cfg.fontSize).toBe(30);
-    // untouched preset values survive
-    expect(cfg.fontFamily).toBe("'JetBrains Mono', monospace");
+  it("layers per-photo overrides over the preset and its defaults", () => {
+    const overrides = { backgroundColor: "#FF0000", fontSize: 30 };
+    const expected = { ...DEFAULT_TEMPLATE_CONFIG, ...PRESET_TEMPLATES.cinema, ...overrides };
+    expect(getResolvedConfig("cinema", overrides)).toEqual(expected);
   });
 
   it("undefined override keys do not wipe preset visibleFields", () => {
@@ -42,9 +30,11 @@ describe("getResolvedConfig", () => {
   });
 
   it("overrides never leak into the preset or the default", () => {
+    const presetColor = PRESET_TEMPLATES.leica?.backgroundColor;
+    const defaultColor = DEFAULT_TEMPLATE_CONFIG.backgroundColor;
     getResolvedConfig("leica", { backgroundColor: "#FF0000" });
-    expect(PRESET_TEMPLATES.leica?.backgroundColor).toBe("#FFFFFF");
-    expect(DEFAULT_TEMPLATE_CONFIG.backgroundColor).toBe("#FFFFFF");
+    expect(PRESET_TEMPLATES.leica?.backgroundColor).toBe(presetColor);
+    expect(DEFAULT_TEMPLATE_CONFIG.backgroundColor).toBe(defaultColor);
   });
 
   it("every preset is listed, valid for the render API, and uses shipped fonts", () => {

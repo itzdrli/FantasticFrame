@@ -8,7 +8,14 @@ import { PHOTO_ACCEPT } from "~/utils/photoImport";
 
 const photoStore = usePhotoStore();
 const props = defineProps<{ importer: ReturnType<typeof usePhotoImport> }>();
-const { isImporting, importProgress, importPercent, skippedFiles, importFiles } = props.importer;
+const {
+  isImporting,
+  showImportProgress,
+  importProgress,
+  importPercent,
+  skippedFiles,
+  importFiles,
+} = props.importer;
 
 const fileInput = ref<HTMLInputElement | null>(null);
 
@@ -34,7 +41,7 @@ function onFileChange(e: Event) {
           "
           @click="fileInput?.click()"
         >
-          <template v-if="isImporting">
+          <template v-if="showImportProgress">
             <span class="text-[12px] tabular-nums"
               >{{ importProgress.current }}/{{ importProgress.total }}</span
             >

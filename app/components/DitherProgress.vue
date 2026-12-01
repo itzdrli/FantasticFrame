@@ -21,14 +21,10 @@ defineProps<{ percent: number; label: string }>();
 </template>
 
 <style scoped>
-/* A solid fill with the last few pixels dissolving into the track. */
+/* Keep a faint continuous fill under the dots so short progress steps read. */
 .dither-progress :deep(.n-progress-graph-line-fill) {
-  mask-image:
-    linear-gradient(to right, black calc(100% - 8px), transparent calc(100% - 8px)),
-    repeating-conic-gradient(black 0 25%, transparent 0 50%);
-  mask-size:
-    100% 100%,
-    4px 4px;
+  mask-image: radial-gradient(circle, black 1px, rgb(0 0 0 / 25%) 1.4px);
+  mask-size: 4px 4px;
 }
 @media (prefers-reduced-motion: reduce) {
   .dither-progress :deep(.n-progress-graph-line-fill) {

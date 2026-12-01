@@ -11,6 +11,7 @@ import type { RenderNode } from "~/types";
 const props = defineProps<{
   node: RenderNode;
   frame?: RenderNode;
+  caption?: RenderNode;
   frameAttrs?: Record<string, unknown>;
 }>();
 
@@ -52,12 +53,20 @@ const imageSize = computed(() => ({
     alt=""
   />
   <div v-else-if="node.type === 'text'" :style="css">{{ node.text }}</div>
-  <div v-else :style="css" v-bind="node === frame ? frameAttrs : undefined">
+  <div
+    v-else
+    :style="css"
+    :data-caption="node === caption ? '' : undefined"
+    v-bind="node === frame ? frameAttrs : undefined"
+  >
     <RenderNodeView
       v-for="(child, i) in node.children ?? []"
-      :key="i"
+      :key="
+        frame && child.children?.includes(frame) ? 'photo-band' : child === caption ? 'caption' : i
+      "
       :node="child"
       :frame="frame"
+      :caption="caption"
       :frame-attrs="frameAttrs"
     />
   </div>

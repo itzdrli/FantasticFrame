@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { knownFamiliesIn, GOOGLE_FONTS } from "../shared/fonts";
+import { knownFamiliesIn } from "../shared/fonts";
 import { loadExportFonts } from "../shared/fontLoader";
 
 describe("knownFamiliesIn", () => {
@@ -11,9 +11,6 @@ describe("knownFamiliesIn", () => {
     expect(knownFamiliesIn("Comic Sans, sans-serif")).toEqual([]);
     expect(knownFamiliesIn("Inter, Inter")).toEqual(["Inter"]);
     expect(knownFamiliesIn(undefined)).toEqual([]);
-  });
-  it("knows every family the template presets use", () => {
-    expect(GOOGLE_FONTS.map((f) => f.name)).toContain("JetBrains Mono");
   });
 });
 

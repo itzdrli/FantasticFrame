@@ -762,10 +762,11 @@ export const buildRenderTree = (
       }
     : mkText(logoTxt, { fontSize: modelFontSize, fontWeight: "bold", color: fontColor });
 
+  let caption: RenderNode | undefined;
   if (hasLogo || hasExif) {
     const footerChildren: RenderNode[] =
       cfg.captionStyle === "split" ? buildSplitCaption() : buildStackCaption();
-    children.push({
+    caption = {
       type: "container",
       tagName: "div",
       style: {
@@ -781,7 +782,8 @@ export const buildRenderTree = (
         boxSizing: "border-box",
       },
       children: footerChildren,
-    });
+    };
+    children.push(caption);
   }
 
   function buildStackCaption(): RenderNode[] {
@@ -979,5 +981,13 @@ export const buildRenderTree = (
   const format = exportOptions?.format || "png";
   const quality = exportOptions?.quality ?? 95;
 
-  return { nodeTree, width: canvasWidth, height: canvasHeight, format, quality, photoFrame };
+  return {
+    nodeTree,
+    width: canvasWidth,
+    height: canvasHeight,
+    format,
+    quality,
+    photoFrame,
+    caption,
+  };
 };

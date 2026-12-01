@@ -10,27 +10,6 @@ const le16 = (n: number) => [n & 255, (n >> 8) & 255];
 const le24 = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255];
 
 describe("readImageSize", () => {
-  it("reads PNG IHDR", () => {
-    const png = bytes(
-      0x89,
-      "PNG",
-      0x0d,
-      0x0a,
-      0x1a,
-      0x0a,
-      0,
-      0,
-      0,
-      13,
-      "IHDR",
-      ...be32(6000),
-      ...be32(4000),
-      8,
-      2,
-    );
-    expect(readImageSize(png)).toEqual({ width: 6000, height: 4000 });
-  });
-
   it("reads a gigapixel PNG header without decoding it", () => {
     const png = bytes(
       0x89,
@@ -45,11 +24,11 @@ describe("readImageSize", () => {
       13,
       "IHDR",
       ...be32(100000),
-      ...be32(100000),
+      ...be32(80000),
       8,
       2,
     );
-    expect(readImageSize(png)).toEqual({ width: 100000, height: 100000 });
+    expect(readImageSize(png)).toEqual({ width: 100000, height: 80000 });
   });
 
   it("reads GIF logical screen size", () => {

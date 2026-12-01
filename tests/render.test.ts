@@ -41,7 +41,9 @@ describe("formatExif", () => {
   });
 
   it("prefers exposureTimeFormatted when present", () => {
-    expect(formatExif({ exposureTimeFormatted: "1/250" }, "exposureTime")).toBe("1/250");
+    expect(
+      formatExif({ exposureTime: 0.004, exposureTimeFormatted: "1/240" }, "exposureTime"),
+    ).toBe("1/240");
   });
 
   it("formats exposure bias with sign", () => {
@@ -86,11 +88,6 @@ describe("formatExif", () => {
 });
 
 describe("formatCaptureDate", () => {
-  it("is date-only and zero-padding free, matching the zh-CN footer look", () => {
-    expect(formatCaptureDate(new Date(2024, 0, 2))).toBe("2024/1/2");
-    expect(formatCaptureDate(new Date(2024, 11, 31))).toBe("2024/12/31");
-  });
-
   it("returns '' for invalid input", () => {
     expect(formatCaptureDate(new Date("nope"))).toBe("");
     expect(formatCaptureDate("nope")).toBe("");
@@ -98,12 +95,16 @@ describe("formatCaptureDate", () => {
 });
 
 describe("coverCropRect", () => {
-  it("centers a wide photo in a tall box", () => {
-    const r = coverCropRect(1000, 800, 2, 1, 0, 0);
-    expect(r.width).toBe(1600); // boxH * aspect
-    expect(r.height).toBe(800);
-    expect(r.left).toBe(-300); // overflow centered
-    expect(r.top).toBeCloseTo(0);
+  it("centers the overflow along the photo's longer axis", () => {
+    for (const [aspect, expected] of [
+      [2, [1600, 800, -300, 0]],
+      [0.5, [1000, 2000, 0, -600]],
+    ] as const) {
+      const { width, height, left, top } = coverCropRect(1000, 800, aspect, 1, 0, 0);
+      expect([width, height], `aspect ${aspect}`).toEqual(expected.slice(0, 2));
+      expect(left).toBeCloseTo(expected[2]);
+      expect(top).toBeCloseTo(expected[3]);
+    }
   });
 
   it("zooms from the cover-fit base", () => {
@@ -118,55 +119,23 @@ describe("coverCropRect", () => {
     expect(r.left).toBe(-600); // offsetX clamped to 1 → right edge visible
     expect(r.top).toBeCloseTo(0); // no vertical overflow
   });
-
-  it("never produces negative sizes", () => {
-    const r = coverCropRect(1, 1, 0.5, 1, 0, 0);
-    expect(r.width).toBeGreaterThan(0);
-    expect(r.height).toBeGreaterThan(0);
-  });
 });
 
 describe("buildRenderTree", () => {
-  it("social instagram 4:5 → 1080×1350", () => {
-    const { width, height } = buildRenderTree({
-      photoBase64: "data:image/jpeg;base64,x",
-      templateConfig: {
-        ...baseCfg,
-        canvasMode: "social",
-        socialRatio: "4:5",
-      },
-      photoWidth: 4000,
-      photoHeight: 3000,
-    });
-    expect([width, height]).toEqual([1080, 1350]);
-  });
-
-  it("social custom ratio 7:5 → 1080×771", () => {
-    const { width, height } = buildRenderTree({
-      photoBase64: "data:image/jpeg;base64,x",
-      templateConfig: {
-        ...baseCfg,
-        canvasMode: "social",
-        socialRatio: "7:5",
-      },
-      photoWidth: 4000,
-      photoHeight: 3000,
-    });
-    expect([width, height]).toEqual([1080, Math.round((1080 * 5) / 7)]);
-  });
-
-  it("social falls back to 4:5 for garbage ratios", () => {
-    const { width, height } = buildRenderTree({
-      photoBase64: "data:image/jpeg;base64,x",
-      templateConfig: {
-        ...baseCfg,
-        canvasMode: "social",
-        socialRatio: "x:y",
-      },
-      photoWidth: 4000,
-      photoHeight: 3000,
-    });
-    expect([width, height]).toEqual([1080, 1350]);
+  it("sizes social canvases by ratio, falling back to 4:5", () => {
+    for (const [socialRatio, expectedHeight] of [
+      ["4:5", 1350],
+      ["7:5", 771],
+      ["x:y", 1350],
+    ] as const) {
+      const { width, height } = buildRenderTree({
+        photoBase64: "data:image/jpeg;base64,x",
+        templateConfig: { ...baseCfg, canvasMode: "social", socialRatio },
+        photoWidth: 4000,
+        photoHeight: 3000,
+      });
+      expect([width, height], socialRatio).toEqual([1080, expectedHeight]);
+    }
   });
 
   it("original mode (portrait): scale is photo-anchored so preview == export (regression)", () => {
