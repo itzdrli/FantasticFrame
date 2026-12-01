@@ -95,7 +95,7 @@ export default defineNuxtConfig({
       script: [
         {
           innerHTML:
-            '(function(){try{var t=localStorage.getItem("ff:theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}})()',
+            '(function(){try{var t=localStorage.getItem("ff:theme");if(/^(dusk|nord|frost|sand)$/.test(t))document.documentElement.dataset.theme=t;}catch(e){}})()',
         },
       ],
       link: [

@@ -10,7 +10,8 @@ import type { GlobalThemeOverrides } from "naive-ui";
  * and cannot read CSS variables. tests/themes.test.ts keeps the two in sync.
  */
 
-export type ThemeId = "graphite" | "nord" | "frost" | "sand" | "dusk";
+export type ThemeId = "dusk" | "nord" | "frost" | "sand";
+export const DEFAULT_THEME_ID: ThemeId = "dusk";
 
 export interface Palette {
   dark: boolean;
@@ -19,26 +20,26 @@ export interface Palette {
 }
 
 export const PALETTES: Record<ThemeId, Palette> = {
-  // Neutral grey like a photo editor, so the photo's colour is the only colour on screen
-  graphite: {
+  // Dusk — default near-black neutral grey with a pale cyan accent
+  dusk: {
     dark: true,
     colors: [
-      "#1b1b1b",
-      "#262626",
-      "#303030",
-      "#444444",
-      "#a1a1a1",
-      "#c4c4c4",
-      "#ececec",
-      "#8cb8e8",
-      "#5aa2ee",
-      "#4a88d0",
-      "#3b6fb0",
-      "#e0645c",
-      "#e08a4f",
-      "#d9bb62",
-      "#7cc08a",
-      "#b393d6",
+      "#0d0f13",
+      "#191c22",
+      "#20242c",
+      "#2e343e",
+      "#b8c0cc",
+      "#cad1dc",
+      "#edf1f7",
+      "#93c5d8",
+      "#6fc3de",
+      "#57acc9",
+      "#7ea6d8",
+      "#ef8b96",
+      "#e5a271",
+      "#d9c07b",
+      "#9bd0a5",
+      "#c09be0",
     ],
   },
   nord: {
@@ -102,27 +103,6 @@ export const PALETTES: Record<ThemeId, Palette> = {
       "#84661f",
       "#5c7a43",
       "#735191",
-    ],
-  },
-  dusk: {
-    dark: true,
-    colors: [
-      "#0d0f13",
-      "#191c22",
-      "#20242c",
-      "#2e343e",
-      "#b8c0cc",
-      "#cad1dc",
-      "#edf1f7",
-      "#93c5d8",
-      "#6fc3de",
-      "#57acc9",
-      "#7ea6d8",
-      "#ef8b96",
-      "#e5a271",
-      "#d9c07b",
-      "#9bd0a5",
-      "#c09be0",
     ],
   },
 };
@@ -317,10 +297,20 @@ export function naiveThemeOverrides(id: ThemeId): GlobalThemeOverrides {
       boxShadowFocus: `0 0 0 2px ${alpha(n(8), 0.3)}`,
     },
     Tooltip: {
-      color: n(6),
-      textColor: n(0),
+      color: n(2),
+      textColor: n(6),
       padding: "5px 10px",
       borderRadius: "2px",
+      boxShadow: `0 0 0 1px ${n(3)}, 0 6px 18px rgba(0, 0, 0, 0.32)`,
+      peers: {
+        Popover: {
+          color: n(2),
+          textColor: n(6),
+          padding: "5px 10px",
+          borderRadius: "2px",
+          boxShadow: `0 0 0 1px ${n(3)}, 0 6px 18px rgba(0, 0, 0, 0.32)`,
+        },
+      },
     },
     Popover: {
       color: n(1),

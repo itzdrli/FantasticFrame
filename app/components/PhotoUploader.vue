@@ -110,7 +110,7 @@ function onPick(event: Event) {
       <!-- Viewfinder telemetry strip -->
       <div
         aria-hidden="true"
-        class="pointer-events-none flex items-center justify-between border-b border-nord-3/50 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em]"
+        class="pointer-events-none flex items-center justify-between border-b border-nord-3/50 px-5 pt-2.5 pb-1.5 font-mono text-[10px] tracking-[0.14em]"
       >
         <span class="flex items-center gap-1.5" :class="activeDrag ? 'text-nord-8' : 'text-nord-4'">
           <span
@@ -189,8 +189,8 @@ function onPick(event: Event) {
 }
 .reticle {
   position: absolute;
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   pointer-events: none;
   border-color: color-mix(in srgb, var(--color-nord-4) 45%, transparent);
   transition:
@@ -199,26 +199,26 @@ function onPick(event: Event) {
     filter 180ms ease;
 }
 .reticle-tl {
-  top: 7px;
-  left: 7px;
+  top: 5px;
+  left: 5px;
   border-top: 1.5px solid;
   border-left: 1.5px solid;
 }
 .reticle-tr {
-  top: 7px;
-  right: 7px;
+  top: 5px;
+  right: 5px;
   border-top: 1.5px solid;
   border-right: 1.5px solid;
 }
 .reticle-bl {
-  bottom: 7px;
-  left: 7px;
+  bottom: 5px;
+  left: 5px;
   border-bottom: 1.5px solid;
   border-left: 1.5px solid;
 }
 .reticle-br {
-  bottom: 7px;
-  right: 7px;
+  bottom: 5px;
+  right: 5px;
   border-bottom: 1.5px solid;
   border-right: 1.5px solid;
 }

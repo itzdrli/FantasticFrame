@@ -426,6 +426,7 @@ const batchExportDisabled = computed(
         </div>
 
         <div
+          v-if="photoStore.hasPhotos"
           class="flex h-20 shrink-0 items-center overflow-x-auto border-t border-nord-3 bg-nord-1 px-3 md:h-24"
         >
           <PhotoList :importer="importer" />

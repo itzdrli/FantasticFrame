@@ -31,25 +31,25 @@
 @custom-variant docked (@media (min-width: 1024px) and (orientation: landscape), (min-width: 1366px));
 
 @theme {
-  /* Default "Graphite" — neutral grey like a photo editor, so the photo's
-     colour is the only colour on screen. The names stay nord-* (they are
+  /* Default "Dusk" — near-black neutral grey with a pale cyan accent, so the
+     photo's colour stands out cleanly. The names stay nord-* (they are
      luminance roles, not hues); see the alternate palettes below. */
-  --color-nord-0: #1b1b1b;
-  --color-nord-1: #262626;
-  --color-nord-2: #303030;
-  --color-nord-3: #444444;
-  --color-nord-4: #a1a1a1;
-  --color-nord-5: #c4c4c4;
-  --color-nord-6: #ececec;
-  --color-nord-7: #8cb8e8;
-  --color-nord-8: #5aa2ee;
-  --color-nord-9: #4a88d0;
-  --color-nord-10: #3b6fb0;
-  --color-nord-11: #e0645c;
-  --color-nord-12: #e08a4f;
-  --color-nord-13: #d9bb62;
-  --color-nord-14: #7cc08a;
-  --color-nord-15: #b393d6;
+  --color-nord-0: #0d0f13;
+  --color-nord-1: #191c22;
+  --color-nord-2: #20242c;
+  --color-nord-3: #2e343e;
+  --color-nord-4: #b8c0cc;
+  --color-nord-5: #cad1dc;
+  --color-nord-6: #edf1f7;
+  --color-nord-7: #93c5d8;
+  --color-nord-8: #6fc3de;
+  --color-nord-9: #57acc9;
+  --color-nord-10: #7ea6d8;
+  --color-nord-11: #ef8b96;
+  --color-nord-12: #e5a271;
+  --color-nord-13: #d9c07b;
+  --color-nord-14: #9bd0a5;
+  --color-nord-15: #c09be0;
 
   /* UI font — Latin from IBM Plex Sans, CJK from Noto Sans SC. Both are
      template fonts already self-hosted by scripts/fetch-fonts.mjs, which only
@@ -129,26 +129,6 @@
   --color-nord-15: #735191;
 }
 
-/* Dusk — near-black neutral grey with a pale cyan accent */
-:root[data-theme="dusk"] {
-  --color-nord-0: #0d0f13;
-  --color-nord-1: #191c22;
-  --color-nord-2: #20242c;
-  --color-nord-3: #2e343e;
-  --color-nord-4: #b8c0cc;
-  --color-nord-5: #cad1dc;
-  --color-nord-6: #edf1f7;
-  --color-nord-7: #93c5d8;
-  --color-nord-8: #6fc3de;
-  --color-nord-9: #57acc9;
-  --color-nord-10: #7ea6d8;
-  --color-nord-11: #ef8b96;
-  --color-nord-12: #e5a271;
-  --color-nord-13: #d9c07b;
-  --color-nord-14: #9bd0a5;
-  --color-nord-15: #c09be0;
-}
-
 /* Native controls (scrollbars, date pickers) follow the theme */
 :root {
   color-scheme: dark;
@@ -156,9 +136,6 @@
 :root[data-theme="frost"],
 :root[data-theme="sand"] {
   color-scheme: light;
-}
-:root[data-theme="dusk"] {
-  color-scheme: dark;
 }
 
 body {

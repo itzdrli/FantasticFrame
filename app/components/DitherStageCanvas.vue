@@ -16,7 +16,7 @@ const props = defineProps<{
 const { themeId } = usePreferences();
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 
-const CELL_PX = 3;
+const CELL_PX = 4;
 
 const VERT_SRC = `
 attribute vec2 a_pos;
@@ -54,10 +54,10 @@ float bayer4(vec2 cell) {
 float safeBoxMask(vec2 uv, vec4 rect) {
   if (rect.z <= 0.0 || rect.w <= 0.0) return 1.0;
   vec2 center = rect.xy + rect.zw * 0.5;
-  vec2 halfSize = rect.zw * 0.5;
+  vec2 halfSize = rect.zw * 0.5 + vec2(0.03, 0.04);
   vec2 d = abs(uv - center) - halfSize;
   float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-  return mix(0.24, 1.0, smoothstep(-0.02, 0.09, dist));
+  return smoothstep(0.0, 0.13, dist);
 }
 
 void main() {
@@ -69,28 +69,29 @@ void main() {
   float dist = length(toPtr);
 
   // Subtle gravitational pinch toward pointer while dragging files
-  vec2 warpedUv = uv - normalize(toPtr + vec2(0.0001)) * (u_drag * 0.045 * exp(-dist * 3.5));
+  vec2 warpedUv = uv - normalize(toPtr + vec2(0.0001)) * (u_drag * 0.04 * exp(-dist * 3.5));
 
   float w1 = sin(warpedUv.x * 5.4 + u_time * 0.42 + cos(warpedUv.y * 3.8 - u_time * 0.29));
   float w2 = cos((warpedUv.x * 3.1 - warpedUv.y * 4.5) - u_time * 0.34);
   float wave = 0.5 + 0.5 * (0.6 * w1 + 0.4 * w2);
-
-  float spot = exp(-dist * dist * 15.0) * (0.35 + 0.65 * u_ptrActive);
-  float ripple = (0.5 + 0.5 * sin(dist * 24.0 - u_time * 3.2)) * exp(-dist * 4.2) * u_ptrActive;
-  float ring = smoothstep(0.04, 0.0, abs(fract(dist * 6.0 - u_time * 1.5) - 0.5)) * exp(-dist * 3.0) * u_drag;
+  float shapedWave = smoothstep(0.22, 0.92, wave);
 
   float quiet = safeBoxMask(uv, u_safe);
-  float baseField = (0.08 + 0.30 * wave) * quiet;
-  float energy = baseField + spot * (0.48 + 0.16 * ripple) + u_drag * (0.38 * exp(-dist * 2.8) + 0.45 * ring);
+  float spot = exp(-dist * dist * 13.0) * u_ptrActive * 0.42 * quiet;
+  float ripple = (0.5 + 0.5 * sin(dist * 24.0 - u_time * 3.2)) * exp(-dist * 4.2) * u_ptrActive * quiet;
+  float ring = smoothstep(0.04, 0.0, abs(fract(dist * 6.0 - u_time * 1.5) - 0.5)) * exp(-dist * 3.0) * u_drag * quiet;
+
+  float baseField = (0.015 + 0.14 * shapedWave) * quiet;
+  float energy = baseField + spot * (0.9 + 0.2 * ripple) + u_drag * (0.22 * exp(-dist * 2.8) + 0.28 * ring) * quiet;
 
   float threshold = bayer4(cell);
   float on = step(threshold, clamp(energy, 0.0, 0.96));
 
-  float accentMix = clamp(spot * 1.15 + u_drag * (0.55 * exp(-dist * 3.0) + 0.75 * ring), 0.0, 1.0);
+  float accentMix = clamp(spot * 1.6 + u_drag * (0.45 * exp(-dist * 3.0) + 0.75 * ring), 0.0, 1.0);
   vec3 col = mix(u_muted, u_accent, accentMix);
-  float baseAlpha = mix(0.20, 0.26, u_isDark);
-  float hotAlpha = mix(0.62, 0.84, u_isDark);
-  float alpha = on * mix(baseAlpha, hotAlpha, accentMix) * mix(0.45, 1.0, quiet);
+  float baseAlpha = mix(0.08, 0.095, u_isDark);
+  float hotAlpha = mix(0.26, 0.32, u_isDark);
+  float alpha = on * mix(baseAlpha, hotAlpha, accentMix) * quiet;
 
   gl_FragColor = vec4(col * alpha, alpha);
 }
@@ -287,8 +288,8 @@ onMounted(() => {
     }
     const buf = img2d.data;
     const aspect = cw / Math.max(1, ch);
-    const baseAlpha = isDark ? 0.26 : 0.2;
-    const hotAlpha = isDark ? 0.84 : 0.62;
+    const baseAlpha = isDark ? 0.095 : 0.08;
+    const hotAlpha = isDark ? 0.32 : 0.26;
 
     for (let y = 0; y < ch; y++) {
       const v = y / ch;
@@ -302,30 +303,33 @@ onMounted(() => {
         const w1 = Math.sin(u * 5.4 + timeSec * 0.42 + Math.cos(v * 3.8 - timeSec * 0.29));
         const w2 = Math.cos(u * 3.1 - v * 4.5 - timeSec * 0.34);
         const wave = 0.5 + 0.5 * (0.6 * w1 + 0.4 * w2);
+        const tw = clamp((wave - 0.22) / 0.7, 0, 1);
+        const shapedWave = tw * tw * (3 - 2 * tw);
 
-        const spot = Math.exp(-dist * dist * 15) * (0.35 + 0.65 * ptrPresence);
         let quiet = 1;
         if (sw > 0 && sh > 0) {
           const cx = sx + sw * 0.5;
           const cy = sy + sh * 0.5;
-          const qx = Math.abs(u - cx) - sw * 0.5;
-          const qy = Math.abs(v - cy) - sh * 0.5;
+          const qx = Math.abs(u - cx) - (sw * 0.5 + 0.03);
+          const qy = Math.abs(v - cy) - (sh * 0.5 + 0.04);
           const sd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
-          const t = clamp((sd + 0.02) / 0.11, 0, 1);
-          const smooth = t * t * (3 - 2 * t);
-          quiet = 0.24 + 0.76 * smooth;
+          const t = clamp(sd / 0.13, 0, 1);
+          quiet = t * t * (3 - 2 * t);
         }
 
+        const spot = Math.exp(-dist * dist * 13) * ptrPresence * 0.42 * quiet;
         const energy =
-          (0.08 + 0.3 * wave) * quiet + spot * 0.52 + dragMix * 0.4 * Math.exp(-dist * 2.8);
+          (0.015 + 0.14 * shapedWave) * quiet +
+          spot * 0.9 +
+          dragMix * 0.22 * Math.exp(-dist * 2.8) * quiet;
         const threshold = BAYER_4X4[rowOffset + (x & 3)]!;
         const idx = (y * cw + x) * 4;
         if (clamp(energy, 0, 0.96) > threshold) {
-          const amix = clamp(spot * 1.15 + dragMix * 0.6 * Math.exp(-dist * 3), 0, 1);
+          const amix = clamp(spot * 1.6 + dragMix * 0.45 * Math.exp(-dist * 3), 0, 1);
           const r = (mutedRgb[0] * (1 - amix) + accentRgb[0] * amix) * 255;
           const g = (mutedRgb[1] * (1 - amix) + accentRgb[1] * amix) * 255;
           const b = (mutedRgb[2] * (1 - amix) + accentRgb[2] * amix) * 255;
-          const a = (baseAlpha * (1 - amix) + hotAlpha * amix) * (0.45 + 0.55 * quiet) * 255;
+          const a = (baseAlpha * (1 - amix) + hotAlpha * amix) * quiet * 255;
           buf[idx] = r;
           buf[idx + 1] = g;
           buf[idx + 2] = b;

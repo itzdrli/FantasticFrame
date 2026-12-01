@@ -209,11 +209,10 @@
     "theme": "主题",
     "language": "语言",
     "themes": {
-      "graphite": "石墨",
+      "dusk": "暮灰",
       "nord": "Nord",
       "frost": "霜白",
-      "sand": "沙棕",
-      "dusk": "暮灰"
+      "sand": "沙棕"
     },
     "themeHint": "主题只影响应用界面，不影响导出图片。",
     "stageEffects": "舞台视效",

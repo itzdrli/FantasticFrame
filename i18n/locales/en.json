@@ -209,11 +209,10 @@
     "theme": "Theme",
     "language": "Language",
     "themes": {
-      "graphite": "Graphite",
+      "dusk": "Dusk",
       "nord": "Nord",
       "frost": "Frost",
-      "sand": "Sand",
-      "dusk": "Dusk"
+      "sand": "Sand"
     },
     "themeHint": "Theme affects only the app UI, not the exported image.",
     "stageEffects": "Stage Effects",

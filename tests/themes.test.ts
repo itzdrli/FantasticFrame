@@ -7,8 +7,8 @@ import { PALETTES, type ThemeId } from "../app/utils/themes";
 const css = readFileSync(new URL("../app/assets/css/main.css", import.meta.url), "utf8");
 
 function cssPalette(id: ThemeId): string[] {
-  // graphite is the default, declared in the @theme block
-  const selector = id === "graphite" ? "@theme {" : `:root[data-theme="${id}"] {`;
+  // dusk is the default, declared in the @theme block
+  const selector = id === "dusk" ? "@theme {" : `:root[data-theme="${id}"] {`;
   const start = css.indexOf(selector);
   expect(start, `no CSS block for ${id}`).toBeGreaterThanOrEqual(0);
   const block = css.slice(start, css.indexOf("}", start));

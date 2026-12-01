@@ -10,16 +10,16 @@ import {
   zhCN,
 } from "naive-ui";
 import { usePreferences } from "~/composables/usePreferences";
-import { PALETTES, naiveThemeOverrides, type ThemeId } from "~/utils/themes";
+import { DEFAULT_THEME_ID, PALETTES, naiveThemeOverrides, type ThemeId } from "~/utils/themes";
 
 const { locale } = useI18n();
 const { themeId } = usePreferences();
 
 // Naive UI writes theme colours into inline CSS variables, and production
 // hydration never patches mismatched attributes. The server always renders
-// graphite, so hydrate with graphite too and switch to the saved theme once
+// dusk, so hydrate with dusk too and switch to the saved theme once
 // mounted (the pre-paint script already themes everything Tailwind draws).
-const activeTheme = ref<ThemeId>("graphite");
+const activeTheme = ref<ThemeId>(DEFAULT_THEME_ID);
 onMounted(() => watch(themeId, (id) => (activeTheme.value = id), { immediate: true }));
 
 const theme = computed(() => (PALETTES[activeTheme.value].dark ? darkTheme : null));

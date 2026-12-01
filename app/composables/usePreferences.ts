@@ -1,5 +1,5 @@
 import { computed, getCurrentInstance, nextTick, onMounted, ref } from "vue";
-import { PALETTES, type ThemeId } from "~/utils/themes";
+import { DEFAULT_THEME_ID, PALETTES, type ThemeId } from "~/utils/themes";
 import { prefersReducedMotion } from "~/utils/motion";
 
 /**
@@ -43,10 +43,12 @@ type DocumentWithVT = Document & {
  * one source of truth. Seeded from `<html data-theme>` on the client: the
  * pre-paint inline script (nuxt.config) already applied the saved theme there
  * before this module runs, so the UI indicator matches what is rendered
- * without re-reading localStorage. Server markup always starts at the graphite
+ * without re-reading localStorage. Server markup always starts at the dusk
  * default (the theme menu is client-only, so no hydration concern).
  */
-const themeId = ref<ThemeId>(import.meta.client ? (readAppliedTheme() ?? "graphite") : "graphite");
+const themeId = ref<ThemeId>(
+  import.meta.client ? (readAppliedTheme() ?? DEFAULT_THEME_ID) : DEFAULT_THEME_ID,
+);
 const ambientStage = ref(true);
 const paperTilt = ref(true);
 let stagePrefsSynced = false;

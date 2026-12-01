@@ -1,10 +1,14 @@
+import { PALETTES } from "~/utils/themes";
+
 // Applies the persisted theme/locale on boot (client only). The pre-paint
 // inline script in nuxt.config already set <html data-theme>; this keeps the
 // composable refs in sync and activates the saved language.
 export default defineNuxtPlugin((nuxtApp) => {
   const theme = safeReadTheme();
-  if (theme) {
+  if (theme && theme in PALETTES) {
     document.documentElement.dataset.theme = theme;
+  } else {
+    delete document.documentElement.dataset.theme;
   }
 
   // Must not go through useI18n() here: plugins run outside a component's
