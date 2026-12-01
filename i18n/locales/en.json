@@ -31,9 +31,7 @@
     "dragHint": "Drag photos here, or click to select",
     "supports": "Supports JPEG, PNG, WebP, GIF",
     "skipped": "{n} file skipped ({reason})",
-    "skippedPlural": "{n} files skipped ({reason})",
-    "viewfinderReady": "OPTICAL READY",
-    "viewfinderLock": "FOCUS LOCKED"
+    "skippedPlural": "{n} files skipped ({reason})"
   },
   "photoList": {
     "add": "Add",

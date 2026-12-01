@@ -10,7 +10,6 @@ const props = defineProps<{
   pointerX: number;
   pointerY: number;
   pointerActive: boolean;
-  safeRect?: { x: number; y: number; w: number; h: number } | null;
 }>();
 
 const { themeId } = usePreferences();
@@ -32,7 +31,6 @@ uniform float u_time;
 uniform vec2 u_ptr;
 uniform float u_ptrActive;
 uniform float u_drag;
-uniform vec4 u_safe;
 uniform vec3 u_muted;
 uniform vec3 u_accent;
 uniform float u_isDark;
@@ -51,15 +49,6 @@ float bayer4(vec2 cell) {
   return (4.0 * b2(fx, fy) + b2(cx, cy) + 0.5) / 16.0;
 }
 
-float safeBoxMask(vec2 uv, vec4 rect) {
-  if (rect.z <= 0.0 || rect.w <= 0.0) return 1.0;
-  vec2 center = rect.xy + rect.zw * 0.5;
-  vec2 halfSize = rect.zw * 0.5 + vec2(0.03, 0.04);
-  vec2 d = abs(uv - center) - halfSize;
-  float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-  return smoothstep(0.0, 0.13, dist);
-}
-
 void main() {
   vec2 cell = floor(gl_FragCoord.xy);
   vec2 uv = vec2(gl_FragCoord.x / u_res.x, 1.0 - gl_FragCoord.y / u_res.y);
@@ -76,13 +65,12 @@ void main() {
   float wave = 0.5 + 0.5 * (0.6 * w1 + 0.4 * w2);
   float shapedWave = smoothstep(0.22, 0.92, wave);
 
-  float quiet = safeBoxMask(uv, u_safe);
-  float spot = exp(-dist * dist * 13.0) * u_ptrActive * 0.42 * quiet;
-  float ripple = (0.5 + 0.5 * sin(dist * 24.0 - u_time * 3.2)) * exp(-dist * 4.2) * u_ptrActive * quiet;
-  float ring = smoothstep(0.04, 0.0, abs(fract(dist * 6.0 - u_time * 1.5) - 0.5)) * exp(-dist * 3.0) * u_drag * quiet;
+  float spot = exp(-dist * dist * 13.0) * u_ptrActive * 0.42;
+  float ripple = (0.5 + 0.5 * sin(dist * 24.0 - u_time * 3.2)) * exp(-dist * 4.2) * u_ptrActive;
+  float ring = smoothstep(0.04, 0.0, abs(fract(dist * 6.0 - u_time * 1.5) - 0.5)) * exp(-dist * 3.0) * u_drag;
 
-  float baseField = (0.015 + 0.14 * shapedWave) * quiet;
-  float energy = baseField + spot * (0.9 + 0.2 * ripple) + u_drag * (0.22 * exp(-dist * 2.8) + 0.28 * ring) * quiet;
+  float baseField = 0.015 + 0.14 * shapedWave;
+  float energy = baseField + spot * (0.9 + 0.2 * ripple) + u_drag * (0.22 * exp(-dist * 2.8) + 0.28 * ring);
 
   float threshold = bayer4(cell);
   float on = step(threshold, clamp(energy, 0.0, 0.96));
@@ -90,8 +78,8 @@ void main() {
   float accentMix = clamp(spot * 1.6 + u_drag * (0.45 * exp(-dist * 3.0) + 0.75 * ring), 0.0, 1.0);
   vec3 col = mix(u_muted, u_accent, accentMix);
   float baseAlpha = mix(0.08, 0.095, u_isDark);
-  float hotAlpha = mix(0.26, 0.32, u_isDark);
-  float alpha = on * mix(baseAlpha, hotAlpha, accentMix) * quiet;
+  float hotAlpha = mix(0.24, 0.30, u_isDark);
+  float alpha = on * mix(baseAlpha, hotAlpha, accentMix);
 
   gl_FragColor = vec4(col * alpha, alpha);
 }
@@ -193,7 +181,6 @@ onMounted(() => {
     uPtr: WebGLUniformLocation | null;
     uPtrActive: WebGLUniformLocation | null;
     uDrag: WebGLUniformLocation | null;
-    uSafe: WebGLUniformLocation | null;
     uMuted: WebGLUniformLocation | null;
     uAccent: WebGLUniformLocation | null;
     uIsDark: WebGLUniformLocation | null;
@@ -230,7 +217,6 @@ onMounted(() => {
             uPtr: gl.getUniformLocation(program, "u_ptr"),
             uPtrActive: gl.getUniformLocation(program, "u_ptrActive"),
             uDrag: gl.getUniformLocation(program, "u_drag"),
-            uSafe: gl.getUniformLocation(program, "u_safe"),
             uMuted: gl.getUniformLocation(program, "u_muted"),
             uAccent: gl.getUniformLocation(program, "u_accent"),
             uIsDark: gl.getUniformLocation(program, "u_isDark"),
@@ -257,12 +243,6 @@ onMounted(() => {
   let elapsed = 0;
 
   const drawFrame = (timeSec: number) => {
-    const safe = props.safeRect;
-    const sx = safe?.x ?? 0;
-    const sy = safe?.y ?? 0;
-    const sw = safe?.w ?? 0;
-    const sh = safe?.h ?? 0;
-
     if (glState) {
       const g = glState.gl;
       g.viewport(0, 0, cw, ch);
@@ -274,7 +254,6 @@ onMounted(() => {
       g.uniform2f(glState.uPtr, px, py);
       g.uniform1f(glState.uPtrActive, ptrPresence);
       g.uniform1f(glState.uDrag, dragMix);
-      g.uniform4f(glState.uSafe, sx, sy, sw, sh);
       g.uniform3f(glState.uMuted, mutedRgb[0], mutedRgb[1], mutedRgb[2]);
       g.uniform3f(glState.uAccent, accentRgb[0], accentRgb[1], accentRgb[2]);
       g.uniform1f(glState.uIsDark, isDark);
@@ -289,7 +268,7 @@ onMounted(() => {
     const buf = img2d.data;
     const aspect = cw / Math.max(1, ch);
     const baseAlpha = isDark ? 0.095 : 0.08;
-    const hotAlpha = isDark ? 0.32 : 0.26;
+    const hotAlpha = isDark ? 0.3 : 0.24;
 
     for (let y = 0; y < ch; y++) {
       const v = y / ch;
@@ -306,22 +285,9 @@ onMounted(() => {
         const tw = clamp((wave - 0.22) / 0.7, 0, 1);
         const shapedWave = tw * tw * (3 - 2 * tw);
 
-        let quiet = 1;
-        if (sw > 0 && sh > 0) {
-          const cx = sx + sw * 0.5;
-          const cy = sy + sh * 0.5;
-          const qx = Math.abs(u - cx) - (sw * 0.5 + 0.03);
-          const qy = Math.abs(v - cy) - (sh * 0.5 + 0.04);
-          const sd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
-          const t = clamp(sd / 0.13, 0, 1);
-          quiet = t * t * (3 - 2 * t);
-        }
-
-        const spot = Math.exp(-dist * dist * 13) * ptrPresence * 0.42 * quiet;
+        const spot = Math.exp(-dist * dist * 13) * ptrPresence * 0.42;
         const energy =
-          (0.015 + 0.14 * shapedWave) * quiet +
-          spot * 0.9 +
-          dragMix * 0.22 * Math.exp(-dist * 2.8) * quiet;
+          0.015 + 0.14 * shapedWave + spot * 0.9 + dragMix * 0.22 * Math.exp(-dist * 2.8);
         const threshold = BAYER_4X4[rowOffset + (x & 3)]!;
         const idx = (y * cw + x) * 4;
         if (clamp(energy, 0, 0.96) > threshold) {
@@ -329,7 +295,7 @@ onMounted(() => {
           const r = (mutedRgb[0] * (1 - amix) + accentRgb[0] * amix) * 255;
           const g = (mutedRgb[1] * (1 - amix) + accentRgb[1] * amix) * 255;
           const b = (mutedRgb[2] * (1 - amix) + accentRgb[2] * amix) * 255;
-          const a = (baseAlpha * (1 - amix) + hotAlpha * amix) * quiet * 255;
+          const a = (baseAlpha * (1 - amix) + hotAlpha * amix) * 255;
           buf[idx] = r;
           buf[idx + 1] = g;
           buf[idx + 2] = b;

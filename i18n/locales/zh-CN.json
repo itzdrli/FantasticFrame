@@ -31,9 +31,7 @@
     "dragHint": "将照片拖到此处，或点击选择",
     "supports": "支持 JPEG、PNG、WebP、GIF",
     "skipped": "{n} 个文件已跳过（{reason}）",
-    "skippedPlural": "{n} 个文件已跳过（{reason}）",
-    "viewfinderReady": "取景就绪",
-    "viewfinderLock": "对焦锁定"
+    "skippedPlural": "{n} 个文件已跳过（{reason}）"
   },
   "photoList": {
     "add": "添加",

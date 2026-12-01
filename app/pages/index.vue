@@ -22,11 +22,9 @@ const { t } = useI18n();
 const { renderImage, saveImage, batchExport, error, batchProgress } = useImageRender();
 
 const emptyStageRef = ref<HTMLElement>();
-const welcomeBoxRef = ref<HTMLElement>();
 const stagePointer = ref({ x: 0.5, y: 0.5, active: false });
 const stageDragging = ref(false);
 const uploaderDragging = ref(false);
-const welcomeSafeRect = ref<{ x: number; y: number; w: number; h: number } | null>(null);
 
 function updateStagePointer(clientX: number, clientY: number, active: boolean) {
   const el = emptyStageRef.value;
@@ -71,46 +69,6 @@ function onUploaderDraggingChange(next: boolean) {
   uploaderDragging.value = next;
   if (!next) stageDragging.value = false;
 }
-
-function measureWelcomeSafeRect() {
-  const stage = emptyStageRef.value;
-  const box = welcomeBoxRef.value;
-  if (!stage || !box) {
-    welcomeSafeRect.value = null;
-    return;
-  }
-  const sr = stage.getBoundingClientRect();
-  const br = box.getBoundingClientRect();
-  if (!sr.width || !sr.height) return;
-  welcomeSafeRect.value = {
-    x: (br.left - sr.left) / sr.width,
-    y: (br.top - sr.top) / sr.height,
-    w: br.width / sr.width,
-    h: br.height / sr.height,
-  };
-}
-
-let welcomeResizeObs: ResizeObserver | null = null;
-watch(
-  [emptyStageRef, welcomeBoxRef],
-  ([stage, box]) => {
-    welcomeResizeObs?.disconnect();
-    welcomeResizeObs = null;
-    if (!import.meta.client || !stage || !box) {
-      welcomeSafeRect.value = null;
-      return;
-    }
-    measureWelcomeSafeRect();
-    welcomeResizeObs = new ResizeObserver(measureWelcomeSafeRect);
-    welcomeResizeObs.observe(stage);
-    welcomeResizeObs.observe(box);
-  },
-  { flush: "post" },
-);
-onScopeDispose(() => {
-  welcomeResizeObs?.disconnect();
-  welcomeResizeObs = null;
-});
 
 function onWindowKeydown(e: KeyboardEvent) {
   if (
@@ -400,9 +358,8 @@ const batchExportDisabled = computed(
               :pointer-x="stagePointer.x"
               :pointer-y="stagePointer.y"
               :pointer-active="stagePointer.active"
-              :safe-rect="welcomeSafeRect"
             />
-            <div ref="welcomeBoxRef" class="relative z-10 flex w-full max-w-md flex-col gap-3">
+            <div class="relative z-10 flex w-full max-w-md flex-col gap-3">
               <div class="flex flex-col gap-1">
                 <h2 class="text-sm font-bold text-nord-6">{{ $t("app.emptyTitle") }}</h2>
                 <p class="text-nord-4">{{ $t("app.emptyDesc") }}</p>
